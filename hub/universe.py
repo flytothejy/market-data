@@ -14,7 +14,8 @@ ISHARES = "https://www.ishares.com/us/products/{pid}/x/latest-holdings.csv"
 FUNDS = {"r1000": 239707, "sp500": 239726}           # IWB, IVV
 NASDAQ_NDX = "https://api.nasdaq.com/api/quote/list-type/nasdaq100"
 SSGA_DIA = "https://www.ssga.com/us/en/intermediary/library-content/products/fund-data/etfs/us/holdings-daily-us-en-dia.xlsx"
-WIKI = {"ndx": ("https://en.wikipedia.org/wiki/Nasdaq-100", ("Ticker", "Symbol")),
+# 나스닥100 목록은 2026-12에 Nasdaq-100 문서에서 별도 문서로 옮겨짐
+WIKI = {"ndx": ("https://en.wikipedia.org/wiki/List_of_NASDAQ-100_companies", ("Ticker", "Symbol")),
         "dji": ("https://en.wikipedia.org/wiki/Dow_Jones_Industrial_Average", ("Symbol", "Ticker"))}
 ETF_LIST = __import__("pathlib").Path(__file__).with_name("etf_list.csv")
 
@@ -61,6 +62,7 @@ TICK_RE = re.compile(r"[A-Z][A-Z0-9.\-]{0,6}")
 
 
 def ndx_nasdaq(http):
+    http = Http(rate=2, retries=2, timeout=15)      # 막히면 응답 없이 멈춰 있어 짧게만 기다림 (2026-12-17~)
     j = http.get(NASDAQ_NDX, headers={"Accept": "application/json, text/plain, */*", "Origin": "https://www.nasdaq.com",
                                       "Referer": "https://www.nasdaq.com/"}).json()
     rows = (j.get("data") or {}).get("data", {}).get("rows") or []
@@ -96,6 +98,32 @@ def sec_tickers(http):
     df = pd.DataFrame(j.values()).rename(columns={"cik_str": "cik", "title": "sec_name"})
     df["ticker"] = df["ticker"].str.upper()
     return df.drop_duplicates("ticker")
+
+
+def merge_dups(M):
+    """같은 지수에 같은 티커가 여러 줄이면 한 줄로 (비중은 합). 2026-12-18부터 iShares 파일에 SYY가 두 줄로 들어옴"""
+    if M.empty:
+        return M, []
+    dup = sorted(set(M[M.duplicated(["index", "ticker"])].ticker))
+    if dup:
+        M = M.assign(weight=pd.to_numeric(M["weight"], errors="coerce"))
+        M = M.groupby(["index", "ticker"], as_index=False, sort=False).agg(
+            weight=("weight", lambda x: x.sum(min_count=1)), asof=("asof", "first"))
+    return M, dup
+
+
+def last_members(idx, min_n, folder=None):
+    """그 지수가 제대로 기록된 가장 최근 편입 목록 (날짜, 행) — 오늘 모든 출처가 실패했을 때 이어 씀"""
+    for p in sorted((folder or U_DIR / "members").glob("*.parquet"), reverse=True):
+        m = read(p)
+        m = m[m["index"] == idx] if not m.empty else m
+        if len(m) >= min_n:
+            return p.stem, m
+    return None, None
+
+
+# r1000은 넣지 않음: 실패하면 아래 "종목 수 비정상 → 이전 목록 유지"가 이름·업종까지 지켜 줌
+MIN_N = {"sp500": 480, "ndx": 90, "dji": 28}
 
 
 def run(limit=0, **_):
@@ -141,7 +169,23 @@ def run(limit=0, **_):
         except Exception as e:
             R.warning(f"{idx} 목록 실패 — {e}")
 
-    M = pd.DataFrame(members)
+    # 출처가 모두 실패한 지수는 마지막으로 제대로 받은 목록을 이어 씀 (표시가 통째로 사라지지 않게)
+    for idx, min_n in MIN_N.items():
+        n = len({m["ticker"] for m in members if m["index"] == idx})
+        if n >= min_n:
+            continue
+        day, m = last_members(idx, min_n)
+        if day is None:
+            R.warning(f"치명: {idx} 목록이 {n}개뿐이고 이어 쓸 이전 기록도 없음")
+            continue
+        members = [x for x in members if x["index"] != idx] + m[["index", "ticker", "weight", "asof"]].to_dict("records")
+        for t in m.ticker:
+            rows.setdefault(t, {"ticker": t, "kind": "stock", "name": None, "gics_sector": None})
+        R.warning(f"{idx} 목록 {n}개로 비정상 → {day} 기록을 이어 씀 ({len(m)}개)")
+
+    M, dup = merge_dups(pd.DataFrame(members))
+    if dup:
+        R.set(dup_merged=", ".join(dup[:10]))
     U = pd.DataFrame(rows.values())
     if not M.empty:
         flags = M.assign(v=True).pivot_table(index="ticker", columns="index", values="v", aggfunc="first")
