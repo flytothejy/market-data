@@ -1440,7 +1440,7 @@ def run(limit=0, **_):
             detail["fin"] = {"annual": an[-5:], "quarterly": qt, "cur": fm.get("cur")}
         detail["filings"] = [{"d": x.filed, "f": x.form, "items": ", ".join(ITEMS_8K.get(i.strip(), "") for i in str(x["items"]).split(",") if ITEMS_8K.get(i.strip())),
                               "url": f"https://www.sec.gov/Archives/edgar/data/{int(x.cik_src)}/{str(x.accession).replace('-', '')}/{x.doc}"}
-                             for _, x in fl.sort_values("filed", ascending=False).head(40).iterrows() if x.form not in ("4", "4/A", "3", "5")] if len(fl) else []
+                             for _, x in fl[~fl.form.isin(["4", "4/A", "3", "5"])].sort_values("filed", ascending=False).head(40).iterrows()] if len(fl) else []
         if len(ins):
             detail["insider"] = [{"d": x.date, "who": x.owner, "title": x.title or ("이사" if x.is_director else "10% 주주" if x.is_10pct else ""),
                                   "code": x.code, "sh": x.shares, "px": x.price, "v": x.value, "plan": bool(x.plan_10b5_1)}
