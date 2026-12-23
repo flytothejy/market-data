@@ -12,7 +12,7 @@ import xml.etree.ElementTree as ET
 import pandas as pd
 
 from .core import DATA, Run, log, read, sec_http, upsert, write
-from . import universe
+from . import universe, cik_link
 
 S_DIR = DATA / "sec"
 FORMS = {"8-K", "8-K/A", "10-K", "10-K/A", "10-Q", "10-Q/A", "20-F", "20-F/A", "40-F", "6-K", "DEF 14A",
@@ -37,7 +37,7 @@ def run_filings(limit=0, **_):
     U = universe.load("stock").dropna(subset=["cik"])
     if limit:
         U = U.head(limit)
-    rows, fail, meta = [], [], []
+    rows, fail, meta, succ, new_first = [], [], [], {}, {}
     for i, r in enumerate(U.itertuples()):
         try:
             j = http.get(f"https://data.sec.gov/submissions/CIK{_cik10(r.cik)}.json").json()
@@ -53,6 +53,11 @@ def run_filings(limit=0, **_):
         for c in ("items", "reportDate", "acceptanceDateTime", "primaryDocument", "primaryDocDescription", "size"):
             if c not in df:
                 df[c] = None
+        if len(df):
+            new_first[int(r.cik)] = str(df["filingDate"].min())
+            for f, d in zip(df["form"], df["filingDate"]):
+                if cik_link.is_succ(f):                      # 승계 신고서 (지주회사 전환 등으로 번호가 바뀜)
+                    succ[int(r.cik)] = (f, d)
         df = df[df["form"].isin(FORMS)]
         if df.empty:
             continue
@@ -75,6 +80,16 @@ def run_filings(limit=0, **_):
     allf = upsert(S_DIR / "filings.parquet", new, ["accession", "cik"], sort=["filed", "accession"])
     if fail:
         R.warning(f"실패 {len(fail)}개: {', '.join(fail[:15])}")
+    if not limit:
+        _, linked, unsure = cik_link.update(allf, {r.ticker: int(r.cik) for r in U.itertuples()}, succ)
+        txt = lambda a: ", ".join(f"{t} {o}→{n}" for t, n, o in a)
+        R.set(cik_links=len(cik_link.links()), cik_linked_new=txt([(x["ticker"], x["new"], x["old"]) for x in linked]) or "-",
+              cik_unsure=txt(unsure[:20]) or "-")
+        # 최근 45일 안에 처음 나타난 번호만 알림 (오래된 후보는 점검표에만)
+        cut = str((pd.Timestamp.today() - pd.Timedelta(days=45)).date())
+        hot = [x for x in unsure if new_first.get(x[1], "") >= cut]
+        if hot:
+            R.warning(f"SEC 번호가 바뀌었는데 승계 신고서가 없어 잇지 않음: {txt(hot[:10])} — 같은 회사면 hub/spec/cik_links.json에 추가")
     last7 = allf[allf.filed >= allf.filed.max() - pd.Timedelta(days=7)]
     k8 = last7[last7.form.str.startswith("8-K")]
     item_cnt = pd.Series([x for s in k8["items"] for x in str(s).split(",") if x]).value_counts().head(6)
@@ -173,6 +188,7 @@ def run_insider(limit=0, days=90, **_):
     log(f"Form 4 {len(todo)}건 처리 (최근 {days}일, 이미 처리 {len(done_acc)}건 제외)")
     US = universe.load("stock").dropna(subset=["cik"]).drop_duplicates("cik")
     cik2t = dict(zip(US.cik.astype(int), US.ticker))
+    cik2t.update({int(r.cik): r.ticker for r in cik_link.old_rows(US).itertuples()})
     rows, ok, bad, foreign = [], [], [], 0
     for i, r in enumerate(todo.itertuples()):
         doc = str(r.doc or "")
@@ -279,6 +295,7 @@ def run_financials(limit=0, full=False, **_):
     U = universe.load("stock").dropna(subset=["cik"])
     if limit:
         U = U.head(limit)
+    UA = pd.concat([U[["ticker", "cik"]], cik_link.old_rows(U)], ignore_index=True)     # 번호가 바뀐 회사는 옛 번호 것도
     facts_p = S_DIR / "facts.parquet"
     stamp = read(S_DIR / "facts_fetched.parquet")        # cik, fetched
     F = read(S_DIR / "filings.parquet")
@@ -289,17 +306,17 @@ def run_financials(limit=0, full=False, **_):
         full = True                                    # 받을 태그 목록이 바뀌면 한 번 전체 다시
         log("재무 태그 목록이 바뀌어 전체 다시 받음")
     if full or stamp.empty:
-        todo = U
+        todo = UA
     else:
         last = stamp.set_index("cik").fetched
         rep = F[F.form.isin(REPORT_FORMS)].groupby("cik").filed.max() if not F.empty else pd.Series(dtype="datetime64[ns]")
         # 우리 facts의 최신 제출일이 실제 최신 보고서보다 10일 넘게 뒤처지면 (3일에 한 번) 다시 받음
         have = read(facts_p, columns=["cik", "filed"])
         lastf = pd.to_datetime(have.groupby("cik").filed.max()) if not have.empty else pd.Series(dtype="datetime64[ns]")
-        stale = {c for c in U.cik.astype(int) if c in rep.index and c in lastf.index and (rep[c] - lastf[c]).days > 10
+        stale = {c for c in UA.cik.astype(int) if c in rep.index and c in lastf.index and (rep[c] - lastf[c]).days > 10
                  and c in last.index and (pd.Timestamp.now().normalize() - last[c]).days >= 3}
-        need = [c for c in U.cik.astype(int) if c not in last.index or (c in rep.index and rep[c] > last[c]) or c in stale]
-        todo = U[U.cik.astype(int).isin(need)]
+        need = [c for c in UA.cik.astype(int) if c not in last.index or (c in rep.index and rep[c] > last[c]) or c in stale]
+        todo = UA[UA.cik.astype(int).isin(need)]
     log(f"재무 수집 {len(todo)}개 회사 ({'전체' if full or stamp.empty else '새 보고서가 나온 회사만'})")
     rows, fetched, fail = [], [], []
     for i, r in enumerate(todo.itertuples()):
@@ -316,8 +333,8 @@ def run_financials(limit=0, full=False, **_):
             _save_facts(rows, fetched, facts_p); rows, fetched = [], []
     _save_facts(rows, fetched, facts_p)
     sig_p.write_text(tag_sig)
-    supp_n, supp_fail = supplement(http, U, F, facts_p, R, limit_n=0 if limit else 400)
-    A = read(facts_p)
+    supp_n, supp_fail = supplement(http, UA, F, facts_p, R, limit_n=0 if limit else 400)
+    A = cik_link.apply(read(facts_p))
     if fail:
         R.warning(f"실패 {len(fail)}개: {', '.join(fail[:15])}")
     if not A.empty:

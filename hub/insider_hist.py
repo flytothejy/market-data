@@ -11,7 +11,7 @@ import io, zipfile, datetime as dt
 import pandas as pd
 
 from .core import DATA, Run, log, sec_http, read, upsert, write
-from . import universe
+from . import universe, cik_link
 
 P = DATA / "sec" / "insider_hist.parquet"
 DONE = DATA / "sec" / "insider_hist_done.parquet"
@@ -42,7 +42,8 @@ def run(limit=0, full=False, **_):
     R = Run("insider_hist")
     http = sec_http()
     http.timeout = 180                                   # 분기 zip은 수십 MB
-    ciks = set(universe.load("stock").cik.dropna().astype(int))
+    U = universe.load("stock").dropna(subset=["cik"])
+    ciks = set(U.cik.astype(int)) | set(cik_link.old_rows(U).cik.astype(int))
     done = set() if full or not DONE.exists() else set(read(DONE).q)
     today = dt.date.today()
     qs = [f"{y}q{q}" for y in range(START, today.year + 1) for q in range(1, 5) if (y, q) <= (today.year, (today.month - 1) // 3 + 1)]

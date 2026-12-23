@@ -1,5 +1,5 @@
 """공통: 경로, HTTP(재시도·속도 제한), 저장(parquet upsert), 실행 상태 기록·점검표"""
-import json, os, sys, time, datetime as dt
+import json, os, re, sys, time, datetime as dt
 from pathlib import Path
 
 import pandas as pd
@@ -39,6 +39,11 @@ def log(*a):
 
 
 # ---------------------------------------------------------------- HTTP
+def hide_keys(s):
+    """오류 문구에 섞인 주소의 인증키를 가림 (공개 로그·텔레그램. 글이 잘리면 깃허브의 자동 가림이 안 먹음)"""
+    return re.sub(r"(?i)((?:service_?key|api_?key|access_?key|crtfc_key|token|secret)=)[^&\s\"')]+", r"\1***", str(s))
+
+
 class Http:
     """요청 간 최소 간격(rate)과 재시도를 갖춘 세션"""
 
@@ -78,7 +83,7 @@ class Http:
             except requests.RequestException as e:
                 err = str(e)
                 time.sleep(2 ** i)
-        raise RuntimeError(f"GET 실패 ({err}): {url}")
+        raise RuntimeError(hide_keys(f"GET 실패 ({err}): {url}"))
 
 
 def sec_http():
@@ -137,7 +142,8 @@ class Run:
         self.info.update(kw)
 
     def warning(self, msg):
-        self.warn.append(str(msg))
+        msg = hide_keys(msg)
+        self.warn.append(msg)
         log("주의:", msg)
 
     def done(self, ok=True):

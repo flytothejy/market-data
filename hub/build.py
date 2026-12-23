@@ -15,7 +15,7 @@ import numpy as np, pandas as pd
 
 from .core import DATA, ROOT, Run, log, read, load_status
 from .fields import F as FIELDS, CATS
-from . import universe as uni
+from . import universe as uni, cik_link
 from .tone import tone
 
 OUT = DATA / "site" / "api" / "v1"
@@ -882,6 +882,8 @@ def run(limit=0, **_):
     SUPP = read(DATA / "sec" / "facts_supp.parquet")           # companyfacts에 아직 없는 보고서 (공시 원본에서 보충)
     if not SUPP.empty:
         FA = pd.concat([FA, SUPP[[c for c in FA.columns if c in SUPP.columns]]], ignore_index=True)
+    CL = cik_link.links()                                      # SEC 번호가 바뀐 회사: 옛 번호 → 지금 번호
+    FA = cik_link.apply(FA, CL)
     FA = FA[FA.cik.isin(set(S.cik.dropna().astype(int)))]
     FA = FA[["cik", "tag", "unit", "start", "end", "val", "filed", "form", "accn"]]
     FA = FA.assign(end_dt=pd.to_datetime(FA.end, errors="coerce"), start_dt=pd.to_datetime(FA.start, errors="coerce"))
@@ -904,7 +906,7 @@ def run(limit=0, **_):
     # 내부자 트레일용 긴 이력 (SEC 분기 자료) + 그 뒤 최근분(공시 원문, 임원·이사만)
     IH = read(DATA / "sec" / "insider_hist.parquet")
     if not IH.empty:
-        IH = IH[["cik", "filed", "date", "code", "value"]]
+        IH = cik_link.apply(IH[["cik", "filed", "date", "code", "value"]], CL)
     if not INS.empty and "is_officer" in INS:
         c_of = dict(zip(S.ticker, S.cik))
         rec = INS[(INS.is_officer.fillna(False) | INS.is_director.fillna(False)) & INS.code.isin(["P", "S"])].copy()
@@ -935,6 +937,7 @@ def run(limit=0, **_):
     c_hist = consensus_hist(c_H)
     now = pd.Timestamp.now().normalize()
     if not FL.empty:
+        FL = cik_link.apply(FL, CL, keep="cik_src").drop_duplicates(["cik", "accession"], keep="last")
         FL = FL[FL.cik.isin(set(S.cik.dropna().astype(int)))]
         FL = FL.assign(filed=pd.to_datetime(FL.filed, errors="coerce"))
     E0 = pd.DataFrame()
@@ -1436,7 +1439,7 @@ def run(limit=0, **_):
             an, qt = ftab[cik]
             detail["fin"] = {"annual": an[-5:], "quarterly": qt, "cur": fm.get("cur")}
         detail["filings"] = [{"d": x.filed, "f": x.form, "items": ", ".join(ITEMS_8K.get(i.strip(), "") for i in str(x["items"]).split(",") if ITEMS_8K.get(i.strip())),
-                              "url": f"https://www.sec.gov/Archives/edgar/data/{cik}/{str(x.accession).replace('-', '')}/{x.doc}"}
+                              "url": f"https://www.sec.gov/Archives/edgar/data/{int(x.cik_src)}/{str(x.accession).replace('-', '')}/{x.doc}"}
                              for _, x in fl.sort_values("filed", ascending=False).head(40).iterrows() if x.form not in ("4", "4/A", "3", "5")] if len(fl) else []
         if len(ins):
             detail["insider"] = [{"d": x.date, "who": x.owner, "title": x.title or ("이사" if x.is_director else "10% 주주" if x.is_10pct else ""),
