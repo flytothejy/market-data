@@ -125,6 +125,7 @@ def flow_series(df, outlier=False, deduped=False):
     if df is None or df.empty:
         return {}, {}
     d = df.dropna(subset=["start_dt"])
+    real4 = set()                          # 1년 값과 검산이 맞은 4분기
     if len(d):
         # 연간 보고서에서 3개월 기간에 1년 값이 붙은 경우 (LHX) → 같은 해 9개월 누적의 시작일로 고쳐 1년 기간으로
         # (fp는 '문서'의 기간이라 10-K 안의 4분기 3개월 값도 FY로 표시됨 → fp가 아니라 값의 크기로 판단)
@@ -132,6 +133,17 @@ def flow_series(df, outlier=False, deduped=False):
         q3m = d[(dd0 >= 80) & (dd0 <= 100)]
         med = float(q3m.val.abs().median()) if len(q3m) >= 4 else 0
         bad = d.form.astype(str).str.startswith(ANNUAL_FORMS) & (dd0 >= 80) & (dd0 <= 100) & (med > 0) & (d.val.abs() > 2.5 * med)
+        for i in d.index[bad]:             # 9개월 누적 + 이 값 = 1년 값이면 진짜 4분기 값 (빠르게 큰 회사: POWL 2026년 4분기)
+            e, v = d.at[i, "end_dt"], d.at[i, "val"]
+            year = d[(dd0 >= 350) & (dd0 <= 380) & (d.end_dt == e)].val
+            nine = d[(dd0 >= 255) & (dd0 <= 290) & ((e - d.end_dt).dt.days.between(80, 100))].val
+            if len(year) and len(nine) and ((year - nine.iloc[-1] - v).abs() <= 0.02 * year.abs()).any():
+                bad[i] = False
+                real4.add(e)
+                continue
+            part = d[(dd0 >= 170) & (dd0 <= 290) & ((d.end_dt == e) | (d.start_dt == d.at[i, "start_dt"]))].val
+            if len(part) and (part >= 0.98 * v).any() and v > 0:      # 6·9개월 누적의 일부 → 10-K 안 분기 표에 실린 1~3분기 값 (ELF)
+                bad[i] = False
         if bad.any():
             deduped = False
             d = d.copy()
@@ -173,10 +185,20 @@ def flow_series(df, outlier=False, deduped=False):
             out.pop(max(out))
         out[e] = q[e]
     # 앞뒤 분기보다 2.5배 넘게 튀는 분기는 잘못 붙은 값으로 보고 뺌 (연간 값이 분기 기간에 붙은 경우)
+    # 단, 10-Q의 3개월 값이 같은 날 끝나는 6·9개월 누적과 앞뒤가 맞으면 실제로 크게 뛴 분기 (MRNA·ROIV·RVMD)
     ks = sorted(out)
     if outlier and len(ks) >= 5:
         bad = []
+        form = d.form.astype(str).values
+        cum = {}
+        for i in np.where(okq & ((k_arr == 2) | (k_arr == 3)))[0]:
+            if form[i].startswith("10-Q"):
+                cum[E[i]] = max(cum.get(E[i], 0), vals[i])
+        real = real4 | {e for e, v in direct.items() if v > 0 and cum.get(e, 0) >= 0.98 * v
+                and (e not in derived or 0.67 <= derived[e] / v <= 1.5)}
         for i, e in enumerate(ks):
+            if e in real:
+                continue
             nb = [abs(out[ks[j]]) for j in (i - 2, i - 1, i + 1, i + 2) if 0 <= j < len(ks)]
             med = float(np.median(nb)) if nb else 0
             if med > 0 and abs(out[e]) > 2.5 * med and all(abs(out[e]) > 2.5 * x for x in nb[:2] + nb[2:] if x):
@@ -246,6 +268,8 @@ REV_FALLBACK = ["RevenueFromContractWithCustomerIncludingAssessedTax"]
 
 
 def fin_company(G0):
+    # 제출일보다 뒤인 기준일은 회사의 오타 (AAL: 표지 날짜 2027-07-17 → 모든 재무가 '끊긴 값'으로 버려졌음)
+    G0 = G0[~(G0.end_dt > pd.to_datetime(G0.filed) + pd.Timedelta(days=5))]
     G = dict(tuple(G0.groupby("tag")))
     gmax = G0.end_dt.max()
     res = {"q": {}, "a": {}}
@@ -263,7 +287,11 @@ def fin_company(G0):
         q2, a2 = flow_series(nonii)
         qs = {k: q1[k] + q2[k] for k in q1 if k in q2}
         an = {k: a1[k] + a2[k] for k in a1 if k in a2}
-    qs = {k: v for k, v in qs.items() if v > 0}           # 음수·0 매출 분기는 잘못된 역산으로 보고 버림
+    # 음수·0 매출 분기는 잘못된 역산으로 보고 버림. 단, 회사가 3개월 매출을 0으로 보고했으면 진짜 0 (KYMR 2026년 3분기)
+    z = pd.concat([G[t] for t in main if t in G]) if any(t in G for t in main) else EMPTY
+    z = z[z.start_dt.notna() & (z.end_dt - z.start_dt).dt.days.between(80, 100)] if len(z) else z
+    zero = set(z.end_dt[z.val == 0]) - set(z.end_dt[z.val != 0])
+    qs = {k: v for k, v in qs.items() if v > 0 or (v == 0 and k in zero)}
     if qs and max(qs) < gmax - pd.Timedelta(days=200):     # 매출 태그가 몇 년째 끊긴 회사 → 옛 값을 지금 값처럼 보이지 않게
         qs = {}
     res["q"]["rev"], res["a"]["rev"] = qs, an
@@ -319,7 +347,8 @@ def fin_metrics(fc):
         last = ks[-1]
         prev = [k for k in ks if 350 <= (last - k).days <= 380]
         if prev:
-            rev_qg = div(rq[last], rq[prev[-1]]) - 1 if div(rq[last], rq[prev[-1]]) else None
+            x = div(rq[last], rq[prev[-1]])
+            rev_qg = x - 1 if x is not None else None
     def up_streak(c, cap=12):
         """최근 분기부터 거꾸로, 작년 같은 분기보다 늘어난 분기가 몇 번 연속인지 (작년 값이 없으면 멈춤)"""
         q = Q.get(c) or {}
