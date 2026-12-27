@@ -1,0 +1,39 @@
+name: ext-prices
+
+# 연구용 과거 가격 수집 (손으로만 실행). 비공개 R2의 private/ 아래에만 저장하고 사이트에는 쓰지 않음
+on:
+  workflow_dispatch:
+    inputs:
+      cmd:
+        description: "check(열쇠·구독 확인) 또는 run(수집, 끊기면 이어받음)"
+        default: "check"
+        type: choice
+        options: [check, run]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ext-prices
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements-hub.txt
+      - run: pip install -q -r requirements-hub.txt
+      - run: python -m hub.ext_prices "$CMD"
+        env:
+          CMD: ${{ inputs.cmd }}
+          EODHD_API_KEY: ${{ secrets.EODHD_API_KEY }}
+          SEC_CONTACT_EMAIL: ${{ secrets.SEC_CONTACT_EMAIL }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
