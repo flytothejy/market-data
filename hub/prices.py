@@ -4,6 +4,8 @@
   data/hub/prices/daily/YYYY.parquet   date, ticker, open, high, low, close, adj_close, volume
   data/hub/prices/actions.parquet      date, ticker, dividend, split
 처음 실행(또는 --full)은 2006년부터, 이후에는 최근 1개월만 받아 덮어씀(수정·배당 반영)
+분할·배당이 생기면 야후는 과거 전체를 새 기준으로 고쳐 주므로, 1개월보다 오래된 저장분도 같은 비율로 맞춤(rebase)
+최근 분할이 있었는데 그 뒤로 전체 이력을 다시 받은 적이 없는 종목은 한 번 다시 받음(redo_list)
 """
 import time
 import numpy as np, pandas as pd
@@ -46,6 +48,45 @@ def to_long(raw, tickers):
     L = pd.concat(out, ignore_index=True) if out else pd.DataFrame()
     A = pd.concat(acts, ignore_index=True) if acts else pd.DataFrame()
     return L, A
+
+
+def rebase(old, new):
+    """저장된 옛 가격을 새로 받은 1개월치와 같은 기준으로 맞춤.
+    겹치는 가장 이른 날들의 (새 값 / 저장 값)이 1이 아니면 그 사이 분할·배당이 있었던 것 → 새로 받은 첫날 이전 행에 그 비율을 곱함.
+    돌려주는 값: 고친 행(종목별 전체 이전 행), {종목: 분할 비율}"""
+    cols = ["open", "high", "low", "close"]
+    first = new.groupby("ticker").date.min()
+    m = old[["date", "ticker", "close", "adj_close"]].merge(new[["date", "ticker", "close", "adj_close"]], on=["date", "ticker"], suffixes=("_o", "_n"))
+    m = m[(m.close_o > 0) & (m.close_n > 0) & (m.adj_close_o > 0) & (m.adj_close_n > 0)].sort_values(["ticker", "date"])
+    m = m[m.groupby("ticker").cumcount() < 3]
+    f = pd.DataFrame({"ticker": m.ticker, "px": m.close_n / m.close_o, "adj": m.adj_close_n / m.adj_close_o})
+    f = f.groupby("ticker").agg(px=("px", "median"), adj=("adj", "median"), n=("px", "size"))
+    f = f[f.n >= 2]
+    f.loc[(f.px - 1).abs() < 0.002, "px"] = 1.0             # 반올림 차이
+    f.loc[(f["adj"] - 1).abs() < 0.0002, "adj"] = 1.0
+    f = f[(f.px != 1) | (f["adj"] != 1)]
+    if f.empty:
+        return pd.DataFrame(), {}
+    o = old[old.ticker.isin(f.index)]
+    o = o[o.date.values < o.ticker.map(first).values].copy()
+    px, adj = o.ticker.map(f.px).astype(float), o.ticker.map(f["adj"]).astype(float)
+    for c in cols:
+        o[c] = (o[c] * px).astype("float32")
+    o["adj_close"] = (o.adj_close * adj).astype("float32")
+    o["volume"] = (o.volume / px).round().astype("int64")
+    return o, {t: round(float(v), 4) for t, v in f.px[f.px != 1].items()}
+
+
+def redo_list(tickers, done, acts, today=None):
+    """최근 150일 안에 분할이 있었고, 그 뒤에 전체 이력을 받은 기록(at)이 없는 종목"""
+    if acts.empty or done.empty:
+        return []
+    today = today or pd.Timestamp.now().normalize()
+    sp = acts[(acts.split != 0) & (acts.date >= today - pd.Timedelta(days=150))].groupby("ticker").date.max()
+    at = done.set_index("ticker")["at"] if "at" in done else pd.Series(dtype="datetime64[ns]")
+    at = pd.to_datetime(at)
+    ok = set(done.ticker)
+    return [t for t in tickers if t in sp.index and t in ok and not (pd.notna(at.get(t)) and at.get(t) > sp[t])]
 
 
 def expected_day(now=None):
@@ -102,12 +143,18 @@ def run(limit=0, full=False, **_):
     if limit:
         tickers = tickers[:limit]
     done_p = P_DIR / "_backfilled.parquet"
-    done = set(read(done_p).ticker) if done_p.exists() else set()
+    done_df = read(done_p)
+    done = set(done_df.ticker) if not done_df.empty else set()
     new_t = tickers if full else [t for t in tickers if t not in done]
     old_t = [] if full else [t for t in tickers if t in done]
+    redo = redo_list(old_t, done_df, read(P_DIR / "actions.parquet"))
+    if redo:
+        log(f"분할 뒤 전체 이력 다시 받기 {len(redo)}종목: {', '.join(redo[:20])}")
+    R.set(split_refetch=len(redo))
     R.set(requested=len(tickers), backfill_tickers=len(new_t), update_tickers=len(old_t))
     log(f"가격 수집: 전체 이력 {len(new_t)}종목 · 최근 1개월 {len(old_t)}종목")
-    groups = [(new_t, {"start": START}), (old_t, {"period": "1mo"})]
+    groups = [(new_t + redo, {"start": START}), (old_t, {"period": "1mo"})]
+    fulls = set()
 
     Ls, As, miss, n = [], [], [], 0
     for group, kw in groups:
@@ -129,9 +176,10 @@ def run(limit=0, full=False, **_):
             miss += [t for t in part if t not in got]
             Ls.append(L); As.append(A)
             n += len(part)
-            log(f"  {n}/{len(tickers)} · 행 {len(L):,}")
+            log(f"  {n}/{len(tickers) + len(redo)} · 행 {len(L):,}")
             if "start" in kw and got:
-                upsert(done_p, pd.DataFrame({"ticker": sorted(got)}), ["ticker"])
+                fulls |= got
+                upsert(done_p, pd.DataFrame({"ticker": sorted(got), "at": pd.Timestamp.now().normalize()}), ["ticker"])
     L = pd.concat(Ls, ignore_index=True) if Ls else pd.DataFrame()
     A = pd.concat(As, ignore_index=True) if As else pd.DataFrame()
     # 최근 거래일이 빠진 종목 다시 받기 — 일괄 다운로드가 마지막 날을 일부 종목에만 주는 경우가 있음 (2026-10-20 실제 발생: 2/1194)
@@ -202,6 +250,18 @@ def run(limit=0, full=False, **_):
         R.warning("치명: 받은 가격이 없음")
         return R.done(ok=False)
 
+    # 분할·배당으로 기준이 바뀐 종목의 옛 저장분 맞추기 (이번에 전체를 받은 종목은 제외)
+    part = L[~L.ticker.isin(fulls)]
+    if not part.empty:
+        olds = [read(f) for f in sorted((P_DIR / "daily").glob("*.parquet"))]
+        if olds:
+            fixed, ratios = rebase(pd.concat(olds, ignore_index=True), part)
+            if not fixed.empty:
+                L = pd.concat([fixed, L], ignore_index=True).drop_duplicates(["date", "ticker"], keep="last")
+                R.set(rebased=int(fixed.ticker.nunique()))
+                if ratios:
+                    log("  분할로 옛 가격 기준 맞춤: " + ", ".join(f"{t} ×{v}" for t, v in list(ratios.items())[:15]))
+            del olds
     for y, g in L.groupby(L.date.dt.year):
         upsert(P_DIR / "daily" / f"{y}.parquet", g, ["date", "ticker"])
     if not A.empty:
