@@ -33,6 +33,9 @@ def notes(site, T):
 
 
 def main(site):
+    for f in (ROOT / "screens").rglob("*.*"):          # 합치다 남은 충돌 표시가 화면에 나가지 않게 멈춘다
+        if re.search(r"^(<{7}|={7}$|>{7})", f.read_text(encoding="utf-8"), re.M):
+            sys.exit(f"충돌 표시가 남아 있음: {f}")
     T = json.loads((ROOT / "screens/text.json").read_text(encoding="utf-8"))
     for i, lang in enumerate(("ko", "en")):
         out = Path(site) / "hub" / ("en" if i else ""); out.mkdir(parents=True, exist_ok=True)
