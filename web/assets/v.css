@@ -52,3 +52,9 @@ dialog.dl::backdrop{background:rgb(4 5 8/.72)}dialog.dl[open]{animation:dlg .25s
 [data-state=load] .wait{opacity:0}.wait{transition:opacity .4s}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
 [hidden]{display:none!important}
+.mn{display:grid;place-items:center;width:44px;height:44px;margin-right:-11px;color:var(--text)}.mn:hover,.mn[aria-expanded=true]{color:var(--ink)}
+header .in{position:relative}
+.pop{position:absolute;right:0;top:calc(100% - 6px);width:min(300px,100%);padding:20px;border:1px solid #343846;border-radius:12px;background:#12141C;box-shadow:0 18px 50px rgb(0 0 0/.55);animation:dlg .2s var(--ease);letter-spacing:-.02em}
+.pop b{display:block;font-size:19px;font-weight:500;line-height:1.35;overflow-wrap:anywhere}.pop small{display:block;margin-top:2px;font-size:14px;color:#9AA0B4;overflow-wrap:anywhere}.pop p{margin:0;font-size:16px;line-height:1.5}
+.pop .tr{display:flex;justify-content:space-between;margin:16px 0;padding:11px 0;border-block:1px solid #2A2D39;font-size:15px;color:var(--text)}.pop .tr span:last-child{color:var(--ink)}.pop .tr.v span:last-child{color:var(--ice)}
+.pop .two{display:grid;gap:8px;margin-top:16px}.pop .btn,.act .pop .btn{display:flex;width:100%;min-height:48px;font-size:15px}

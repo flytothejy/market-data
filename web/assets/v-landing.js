@@ -42,7 +42,7 @@ const build=()=>{
  base=document.createElement('canvas');base.width=cv.width;base.height=cv.height;const g=base.getContext('2d');g.scale(dpr,dpr);
  g.fillStyle='#08090D';g.fillRect(0,0,W,H);
  // 하늘은 끝까지 이어지고, 거문고자리에서 멀어질수록(글자와 숫자 쪽) 별이 드물고 작고 흐려진다. lit: 별자리 1 → 먼 곳 FL
- const FL=.17,rx=W<861?W*.8:W*.34,ry=q.height*(W<861?.62:.8),lit=(x,y)=>FL+(1-FL)*Math.exp(-(((x-O[0])/rx)**2+((y-O[1])/ry)**2)*1.1);
+ const FL=.27,rx=W<861?W*.8:W*.34,ry=q.height*(W<861?.62:.8),lit=(x,y)=>FL+(1-FL)*Math.exp(-(((x-O[0])/rx)**2+((y-O[1])/ry)**2)*1.1);
  // 은하수: 고운 별가루를 띠 모양으로 뿌린다
  seed=7;const L=Math.hypot(W,H),n=Math.min(52000,W*H/19),ux=.42,uy=.907;
  for(let i=0;i<n;i++){const a=(rnd()-.5)*L*1.3,b=(rnd()+rnd()+rnd()-1.5)*Math.max(230,W*.27),x=O[0]+W*.04+a*ux+b*uy,y=O[1]+a*uy-b*ux,e=rnd(),k=lit(x,y),v=rnd();if(rnd()>k*1.15)continue;g.fillStyle=`rgba(${e<.5?'176,192,232':'226,218,214'},${((.06+.34*v**3)*(.45+.55*k)).toFixed(3)})`;const z=.5+rnd()*.7;g.fillRect(x,y,z,z)}
@@ -62,11 +62,13 @@ const draw=now=>{
  const li=t-1.1;cx.lineCap='round';
  LK.forEach(([a,b],i)=>{const k=ease((li-i*.16)/.55);if(!k)return;const p=P[a],q=P[b],dx=q[0]-p[0],dy=q[1]-p[1],m=Math.hypot(dx,dy),g=11/m,x0=p[0]+dx*g,y0=p[1]+dy*g,x1=p[0]+dx*(g+(1-2*g)*k),y1=p[1]+dy*(g+(1-2*g)*k);
   cx.strokeStyle=`rgba(201,219,255,${.5+.45*fo[1]-.3*fo[0]-.2*fo[2]})`;cx.lineWidth=1.1+.7*fo[1];cx.beginPath();cx.moveTo(x0,y0);cx.lineTo(x1,y1);cx.stroke()});
- P.forEach(([x,y],i)=>{if(!i)return;const k=ease((li-i*.16)/.5);if(!k)return;glow(x,y,(15+9*fo[1])*k,'201,219,255',.55);cx.fillStyle='#fff';cx.beginPath();cx.arc(x,y,2.9*k,0,7);cx.fill()});
+ // 별마다 박자가 다르게 살짝 반짝인다
+ const tk=i=>st?1:1+.13*Math.sin(t*1.15+i*2.1)+.09*Math.sin(t*2.9+i*4.7);
+ P.forEach(([x,y],i)=>{if(!i)return;const k=ease((li-i*.16)/.5);if(!k)return;glow(x,y,(15+9*fo[1])*k*tk(i),'201,219,255',.55*tk(i)**2);cx.fillStyle='#fff';cx.beginPath();cx.arc(x,y,2.9*k*(.6+.4*tk(i)),0,7);cx.fill()});
  // Vega
- const k=ease((t-2.6)/1.1),br=st?1:1+.05*Math.sin(t*1.3),[x,y]=P[0],fl=st?0:Math.max(0,1-Math.abs(t-3)/.6),s=(.35+.65*k)*br*(1+.3*fo[2]);
+ const k=ease((t-2.6)/1.1),br=st?1:1+.06*Math.sin(t*1.3)+.035*Math.sin(t*3.1),[x,y]=P[0],fl=st?0:Math.max(0,1-Math.abs(t-3)/.6),s=(.35+.65*k)*br*(1+.3*fo[2]);
  glow(x,y,(W<861?92:128)*s*(1+.5*fl),'140,178,255',.42*(.25+.75*k));glow(x,y,34*s,'214,228,255',.95);
- const arm=(W<861?50:74)*s*(1+.8*fl);for(const [ax,ay] of [[1,0],[0,1]]){const g=cx.createLinearGradient(x-ax*arm,y-ay*arm,x+ax*arm,y+ay*arm);g.addColorStop(0,'rgba(201,219,255,0)');g.addColorStop(.5,`rgba(236,243,255,${.9*k})`);g.addColorStop(1,'rgba(201,219,255,0)');cx.strokeStyle=g;cx.lineWidth=1.2;cx.beginPath();cx.moveTo(x-ax*arm,y-ay*arm);cx.lineTo(x+ax*arm,y+ay*arm);cx.stroke()}
+ const arm=(W<861?50:74)*s*(1+.8*fl)*(st?1:1+.16*Math.sin(t*.95)+.08*Math.sin(t*2.6));for(const [ax,ay] of [[1,0],[0,1]]){const g=cx.createLinearGradient(x-ax*arm,y-ay*arm,x+ax*arm,y+ay*arm);g.addColorStop(0,'rgba(201,219,255,0)');g.addColorStop(.5,`rgba(236,243,255,${.9*k})`);g.addColorStop(1,'rgba(201,219,255,0)');cx.strokeStyle=g;cx.lineWidth=1.2;cx.beginPath();cx.moveTo(x-ax*arm,y-ay*arm);cx.lineTo(x+ax*arm,y+ay*arm);cx.stroke()}
  cx.fillStyle='#fff';cx.beginPath();cx.arc(x,y,4.6*s,0,7);cx.fill();
  cx.font='500 16px SUIT,sans-serif';cx.fillStyle=`rgba(201,219,255,${k})`;cx.fillText('Vega',x+20,y-14);
  cx.fillStyle=`rgba(200,206,222,${ease((li-1.1)/.6)*.9})`;const m=[(P[3][0]+P[4][0])/2,(P[3][1]+P[4][1])/2];cx.textAlign='right';cx.fillText('Lyra',m[0]-14,m[1]+4);cx.textAlign='left'};
@@ -76,7 +78,7 @@ let rz;new ResizeObserver(()=>{clearTimeout(rz);rz=setTimeout(()=>{build();draw(
 rows.forEach((r,i)=>{r.addEventListener('pointerenter',()=>focus=i);r.addEventListener('pointerleave',()=>focus=-1);r.addEventListener('focus',()=>focus=i);r.addEventListener('blur',()=>focus=-1)});
 const got=call('/pf/now');
 got.then(d=>{setTier(d.tier||0);if(!d.ready)return;const P=d.pub,q=P.quarters.at(-1);countdown(P.cur.end,show);if(P.elig)$('#d1').textContent=X('ofn',P.elig.toLocaleString('en-US'));
- if(!q)return;$('#when').textContent=X('when',md(q.start),md(P.last));[q.s,q.l,q.v].forEach((v,i)=>rows[i].dataset.v=(v*100).toFixed(2));
+ if(!q)return;$('#qn').textContent=qn(q.y,q.q);$('#when').textContent=X('span',md(q.start),md(P.last));[q.s,q.l,q.v].forEach((v,i)=>rows[i].dataset.v=(v*100).toFixed(2));
  let v=1,s=1;bars(P.quarters.map(q=>[q.y,q.q,((v*=1+q.v)-1)*100,((s*=1+q.s)-1)*100]))}).catch(()=>{});
 Promise.all([fetch(ROOT+'assets/sky.json').then(r=>r.json()).then(d=>SKY=d).catch(()=>{}),document.fonts?.load?.('500 16px SUIT','Vega').catch(()=>{})]).then(()=>{
  build();t0=performance.now();document.body.dataset.state='ok';

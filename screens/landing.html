@@ -23,7 +23,7 @@ h1 span+span,h2 span+span{color:var(--ice)}
 .go{display:flex;flex-wrap:wrap;gap:14px;margin-top:34px}
 #slot{height:330px}
 .clock{display:flex;justify-content:space-between;align-items:center;gap:8px 24px;padding:13px 0;font-size:15px;color:var(--text);letter-spacing:-.01em}
-.clock p{margin:0}
+.clock p{margin:0}.qp{display:flex;align-items:baseline;gap:14px}.qp b{font-size:21px;font-weight:400;letter-spacing:-.03em;color:var(--ink)}
 .t{display:flex;align-items:baseline;gap:4px}
 .t>span{margin-right:12px}
 .t b{display:inline-block;min-width:1.2em;text-align:right;font-size:21px;font-weight:400;letter-spacing:-.02em;color:var(--ink)}
@@ -54,7 +54,7 @@ h1 span+span,h2 span+span{color:var(--ice)}
  .deck{font-size:17px;margin-top:24px;max-width:none}
  .go{margin-top:26px;gap:10px}.go .btn{padding:0 22px}
  #slot{height:300px}
- .clock{flex-direction:column-reverse;align-items:stretch;padding:14px 0;gap:4px;font-size:14px}
+ .clock{flex-direction:column-reverse;align-items:stretch;padding:14px 0;gap:8px;font-size:14px}.qp{justify-content:space-between}
  .t{font-size:15px}.t>span{margin-right:auto}
  .three{grid-template-columns:minmax(0,1fr)}
  .row,.row:first-child{flex-direction:row;align-items:center;padding:14px 0;border-left:0;border-top:1px solid #2A2D39}
@@ -81,7 +81,7 @@ h1 span+span,h2 span+span{color:var(--ice)}
 <body data-tier="0" data-state="load">
 <header id="top"><div class="in">
   <a class="logo" href="./"><svg viewBox="0 0 26 26" aria-hidden="true"><circle cx="7" cy="7" r="5.5" fill="#C9DBFF"/><circle cx="19" cy="7" r="3" fill="#7C86A3"/><circle cx="7" cy="19" r="3" fill="#7C86A3"/><circle cx="19" cy="19" r="6.5" fill="#C9DBFF" opacity=".14"/><path d="M19 11.2C19.35 16.9 21.1 18.65 26.8 19C21.1 19.35 19.35 21.1 19 26.8C18.65 21.1 16.9 19.35 11.2 19C16.9 18.65 18.65 16.9 19 11.2Z" fill="#DCE8FF"/><circle cx="19" cy="19" r="2.9" fill="#fff"/></svg>{{brand}}</a>
-  <div class="act"><a class="lg" href="{{alt}}" lang="{{altlang}}" hreflang="{{altlang}}">{{altname}}</a><button class="lg" type="button" id="me">{{login}}</button><button class="btn f" type="button" id="join">{{join}}</button></div>
+  <div class="act"><a class="lg" href="{{alt}}" lang="{{altlang}}" hreflang="{{altlang}}">{{altname}}</a><button class="btn f" type="button" id="join">{{join}}</button><button class="mn" type="button" id="me" aria-label="{{menu}}" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 22 16" width="22" height="16" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M1 1.5h20M1 8h20M1 14.5h20"/></svg></button></div>
 </div></header>
 <section class="hero" id="hero">
   <canvas id="sky" role="img" aria-label="{{sky}}"></canvas>
@@ -95,7 +95,7 @@ h1 span+span,h2 span+span{color:var(--ice)}
       <div id="slot"></div>
     </div>
     <div id="panel">
-      <div class="clock"><p id="when">&nbsp;</p>
+      <div class="clock"><p class="qp"><b id="qn">&nbsp;</b><span id="when"></span></p>
         <div class="t" id="t" role="timer" aria-label="{{left}}"><span>{{next}}</span><b>--</b><small>{{u_d}}</small><b>--</b><small>{{u_h}}</small><b>--</b><small>{{u_m}}</small><b>--</b><small>{{u_s}}</small></div></div>
       <div class="three">
         <button class="row c" type="button"><span class="h"><span class="nm">Baseline</span><span class="ct">S&amp;P 500</span></span><span class="num"></span></button>

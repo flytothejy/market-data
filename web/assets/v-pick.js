@@ -85,7 +85,7 @@ const show=()=>{const g=S.on,B=document.body;document.title=S.n+' | '+TX.brand;B
  const H=S.h;$('#hist').classList.toggle('none',c.length<2&&!H.length);$('#c2').classList.toggle('none',c.length<2);$('#money').classList.toggle('none',!S.f);
  if(g)now();if(c.length>1)past();if(S.f)fin();
  $('#hh').textContent=X(H.length?'hist':'price');$('#his').style.display=H.length?'':'none';$('#his').innerHTML=H.map(q=>`<div><span>${qn(q[0],q[1])}</span><span class="p${q[2]?' v':''}">${q[2]?'Vega':'Lyra'}</span>${spark(q[5],q[3])}<em class="${q[3]<0?'m':''}">${sg(q[3],1)}</em><small>S&amp;P 500 ${sg(q[4],1)}</small></div>`).join('');
- const O=D.B.filter(x=>tier()>2?x.v===S.vg:true),n=O.findIndex(x=>x.t===t),lk=(x,l)=>x?`<a href="pick?t=${encodeURIComponent(x.t)}"><small>${X(l)}</small>${esc(x.n)}</a>`:'<span></span>';$('#nx').innerHTML=n>=0?lk(O[n-1],'prev')+lk(O[n+1],'nexts'):'';
+ const O=D.B.filter(x=>tier()>2?x.v===S.vg:true),n=O.findIndex(x=>x.t===t),lk=(x,l)=>x?`<a href="pick?t=${encodeURIComponent(x.t)}"><small>${X(l)}</small>${esc(x.n)}<small class="tk">${esc(x.t)}</small></a>`:'<span></span>';$('#nx').innerHTML=n>=0?lk(O[n-1],'prev')+lk(O[n+1],'nexts'):'';
  B.dataset.state='ok';build();t0=performance.now();draw(t0)};
 const load=async()=>{t=(new URLSearchParams(location.search).get('t')||'').toUpperCase();if(!/^[A-Z0-9.\-]{1,12}$/.test(t))return fail($('#fail'),'nostock','tolist',()=>location.href='now');
  try{const [d,s,b]=await Promise.all([call('/pf/now'),call('/pf/stock/'+encodeURIComponent(t)),stock(t)]);if(d.error||s.error)throw 0;setTier(d.tier||0);$('#bk').textContent=d.ready?qn(d.pub.cur.y,d.pub.cur.q):X('thisq');

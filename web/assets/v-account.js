@@ -16,8 +16,8 @@ const sessions = async () => { const box = $('#dev'); try {
   box.innerHTML = a.sort((x, y) => (y.id === id) - (x.id === id) || new Date(y.updatedAt) - new Date(x.updatedAt)).map(x => line(esc(ua(x.userAgent)), x.id === id ? X('ac_this') : when(x.updatedAt))).join(''); $('#others').hidden = a.length < 2;
 } catch { box.innerHTML = line(X('fail'), ''); } };
 
-const show = (me, my) => { const u = me.user, n = me.items || 0, tg = me.tg?.linked;
-  el.innerHTML = `<h1>${esc(u.name || X('account'))}</h1><dl class="ls">${row('a_mail', esc(u.email || my.mail || X('none')))}${row('ac_way', (me.providers || []).map(p => TX['p_' + p] || esc(p)).join(', '))}${u.since ? row('ac_since', ymd(loc(u.since).d)) : ''}${row('a_tier', X('t' + (my.tier || 1)))}${n || tg ? row('ac_watch', `<a href="${ROOT}watch">${X('ac_nwatch', n)}</a>`) : ''}</dl>
+const show = (me, my) => { const u = me.user;
+  el.innerHTML = `<h1>${esc(u.name || X('account'))}</h1><dl class="ls">${row('a_mail', esc(u.email || my.mail || X('none')))}${row('ac_way', (me.providers || []).map(p => TX['p_' + p] || esc(p)).join(', '))}${u.since ? row('ac_since', ymd(loc(u.since).d)) : ''}${row('a_tier', X('t' + (my.tier || 1)))}</dl>
   ${my.mail ? `<div class="ls" style="border-top:0"><div><span>${X('ac_news')}<small>${X('ac_news2', esc(my.mail))}</small></span><button class="sw" type="button" role="switch" id="news" aria-checked="${!!my.news}" aria-label="${X('ac_news')}"><span>${X(my.news ? 'ac_on' : 'ac_off')}</span><i></i></button></div></div>` : ''}
   <h2>${X('ac_dev')}</h2><div class="ls" id="dev"></div><button class="btn" type="button" id="others" hidden>${X('ac_others')}</button>
   <h2>${X('ac_log')}</h2><p>${X('ac_log2')}</p><div class="ls" id="log"></div>

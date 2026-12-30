@@ -60,14 +60,17 @@ const socials = () => ['google', 'kakao', 'naver'].map(p => `<button class="so $
 function login(title = 'login', err) {
   const d = dialog(`<h2>${X(title)}</h2>${err ? `<p class="er" role="alert">${X(err)}</p>` : ''}${socials()}`); social(d, null, () => login(title, 'e_net'));
 }
-async function account(tier) {
-  const s = await call('/api/auth/get-session').catch(() => null); if (!s?.user) return login();
-  const m = s.user.email || '';
-  const d = dialog(`<h2>${esc(s.user.name || X('account'))}</h2><dl><div><dt>${X('a_mail')}</dt><dd>${/@users\.noreply\./.test(m) || !m ? X('none') : esc(m)}</dd></div><div><dt>${X('a_tier')}</dt><dd>${X('t' + tier)}</dd></div></dl><div class="two"><a class="btn" href="account">${X('manage')}</a><button class="btn" type="button" data-out>${X('logout')}</button></div>`);
-  d.querySelector('[data-out]').onclick = async e => {
-    e.target.disabled = true; try { await signOut(); } catch { e.target.disabled = false; return; }
-    location.href = clean();
-  };
+// 헤더 메뉴: 로그인 전에는 로그인·회원 가입, 로그인한 뒤에는 이름·이메일·등급·계정 설정·로그아웃
+let who = null;
+const whoami = () => who || (who = Promise.all([call('/api/auth/get-session'), call('/pf/me')]).then(([s, m]) => s?.user ? { name: s.user.name, mail: m.mail, tier: m.tier } : null).catch(() => { who = null; return undefined; }));
+const closeMenu = back => { const p = $('.pop'); if (!p) return; p.remove(); $('#me').setAttribute('aria-expanded', 'false'); if (back) $('#me').focus(); };
+async function openMenu() {
+  const p = document.createElement('div'); p.className = 'pop'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-label', X('menu')); $('header .in').append(p); $('#me').setAttribute('aria-expanded', 'true');
+  const out = () => { p.innerHTML = `<p>${X('m_out')}</p><div class="two"><button class="btn f" type="button" data-m="login">${X('login')}</button><button class="btn" type="button" data-m="join">${X('join')}</button></div>`; p.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { closeMenu(); login(b.dataset.m); }); };
+  if (!TIER) return out();
+  p.innerHTML = '<b>&nbsp;</b><small>&nbsp;</small>'; const u = await whoami(); if (!p.isConnected) return; if (u === null) return out();
+  p.innerHTML = u ? `<b>${esc(u.name || X('account'))}</b><small>${esc(u.mail || X('none'))}</small><div class="tr${u.tier > 2 ? ' v' : ''}"><span>${X('a_tier')}</span><span>${X('t' + (u.tier || 1))}</span></div><div class="two"><a class="btn" href="account">${X('manage')}</a><button class="btn" type="button" data-out>${X('logout')}</button></div>` : `<p>${X('e_net')}</p>`;
+  const o = p.querySelector('[data-out]'); if (o) o.onclick = async () => { o.disabled = true; try { await signOut(); location.href = clean(); } catch { o.disabled = false; } };
 }
 async function signOut() {                               // 예전 화면의 관심 종목도 로그인한 계정 것이라 같이 비운다
   let c = null; try { c = JSON.parse(localStorage.getItem('hub.sync.v1'))?.code; } catch { }
@@ -75,19 +78,11 @@ async function signOut() {                               // 예전 화면의 관
   await call('/api/auth/sign-out', {}); forget();
 }
 const forget = () => { for (const k of ['hub.auth.v1', 'hub.sync.v1', 'hub.watch.v2', 'hub.watch.v1', 'hub.watch.del', 'hub.portfolio.v1']) try { localStorage.removeItem(k); } catch { } };
-// 예전 화면(관심 종목, 텔레그램)도 로그인 상태로 이어지게: 이 기기를 계정에 한 번 묶고 이름을 적어 둔다
-async function adopt() {
-  if (DEMO) return;
-  try {
-    if (localStorage.getItem('hub.auth.v1')) return;
-    let s = {}; try { s = JSON.parse(localStorage.getItem('hub.sync.v1')) || {}; } catch { }
-    const j = await call('/api/account/claim', { code: s.code || null }), m = await call('/api/account/me'); if (!m.user) return;
-    if (j.code) localStorage.setItem('hub.sync.v1', JSON.stringify({ ...s, code: j.code, at: 0 })); localStorage.setItem('hub.auth.v1', JSON.stringify({ name: m.user.name, image: m.user.image }));
-  } catch { }
-}
 let TIER = 0;
-const setTier = t => { TIER = t; if (t) adopt(); document.body.dataset.tier = t; $('#me').textContent = X(t ? 'account' : 'login'); const j = $('#join'); if (j) j.style.display = t ? 'none' : ''; };
-$('#me').onclick = () => TIER ? account(TIER) : login(); if ($('#join')) $('#join').onclick = () => login('join');
+const setTier = t => { TIER = t; who = null; document.body.dataset.tier = t; const j = $('#join'); if (j) j.style.display = t ? 'none' : ''; };
+$('#me').onclick = () => $('.pop') ? closeMenu() : openMenu();
+addEventListener('click', e => { if ($('.pop') && !e.target.closest('.pop,#me')) closeMenu(); }); addEventListener('keydown', e => { if (e.key === 'Escape') closeMenu(true); });
+ if ($('#join')) $('#join').onclick = () => login('join');
 addEventListener('scroll', () => $('header').classList.toggle('on', scrollY > 8), { passive: true });
 if (/[?&]login=/.test(location.search)) history.replaceState(null, '', clean());
 if (/[?&]error/.test(location.search)) { login('login', 'e_login'); history.replaceState(null, '', clean()); }
