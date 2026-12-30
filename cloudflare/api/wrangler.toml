@@ -1,5 +1,5 @@
 # GitHub Actions(.github/workflows/api.yml)가 cloudflare/api 변경 때마다 자동 배포 (D1 마이그레이션 → wrangler deploy)
-# 비밀값(BOT_TOKEN, ALERT_KEY, AUTH_SECRET, GOOGLE_/KAKAO_/NAVER_CLIENT_ID·SECRET)은 Cloudflare 대시보드에만 — 배포해도 그대로 유지됨
+# 비밀값(RESEND_KEY, BOT_TOKEN, ALERT_KEY, AUTH_SECRET, GOOGLE_/KAKAO_/NAVER_CLIENT_ID·SECRET)은 Cloudflare 대시보드에만 — 배포해도 그대로 유지됨
 name = "tickermap-api"
 main = "worker.js"
 compatibility_date = "2026-10-01"
@@ -24,3 +24,8 @@ binding = "DB"
 database_name = "tickermap"
 database_id = "c2fd5fab-32b2-4116-999b-eaa988d4c36f"
 migrations_dir = "migrations"
+
+# 포트폴리오 결과(private/pf/) 읽기 — pf.js만 씀
+[[r2_buckets]]
+binding = "PF"
+bucket_name = "market-hub"

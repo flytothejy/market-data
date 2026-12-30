@@ -16,6 +16,7 @@
 import { makeAuth, log, isNoEmail, SITE_ORIGINS } from './auth.js';
 import { admin, adminCors, ADMIN_ORIGINS } from './admin.js';
 import { aiScreen, whoOf } from './ai.js';
+import { pf, pfCors } from './pf.js';
 
 const DAY = 864e5;
 const json = (o, s = 200) => new Response(JSON.stringify(o), {
@@ -122,7 +123,7 @@ const live = a => a.filter(x => !x.del);
 // ---- 종목별 이용 집계 (개인 식별 없음: 날짜·종목·종류·횟수만. 기기·IP는 저장하지 않음)
 // 종류: v 종목 화면 조회 · w 후보함 담기 · c 비교에 추가 · a 알림 링크로 들어옴
 // 같은 기기·같은 종목·같은 종류는 하루 한 번만 보내도록 브라우저에서 거름 (부풀리기 방지는 그쪽 + 요청당 개수 제한)
-const EV_KINDS = new Set(['v', 'w', 'c', 'a', 'u', 'p']);   // u 방문(기기·하루 한 번, t=SITE) · p 화면별 방문(t=화면 이름)
+const EV_KINDS = new Set(['v', 'w', 'c', 'a', 'u', 'p', 'o']);   // u 방문(기기·하루 한 번, t=SITE) · p 화면별 방문(t=화면 이름) · o 회원 단계(t=LYRA-CLICK·VEGA-COPY)
 const kstDay = (ms = Date.now()) => new Date(ms + 9 * 3600e3).toISOString().slice(0, 10);
 const OK_ORIGIN = /^(https:\/\/(([a-z0-9-]+\.)?tickermap\.kr|flytothejy\.github\.io|([a-z0-9-]+\.)?tickermap\.pages\.dev)|http:\/\/localhost(:\d+)?)$/;
 async function events(req, env) {
@@ -150,6 +151,7 @@ async function popular(req, env, ctx) {
   const rows = (await env.DB.prepare('SELECT d, t, k, n FROM stats WHERE d >= ?').bind(kstDay(Date.now() - 29 * 864e5)).all()).results;
   const c7 = kstDay(Date.now() - 6 * 864e5);
   for (const r of rows) {
+    if (r.k === 'o') continue;
     if (r.k === 'u' || r.k === 'p') { if (r.d >= c7) out.tot7[r.k] = (out.tot7[r.k] || 0) + r.n; continue; }   // 방문 수는 종목 목록에 넣지 않음
     for (const [name, ok] of [['d30', true], ['d7', r.d >= c7]]) {
       if (!ok) continue;
@@ -241,7 +243,7 @@ async function api(req, env, path) {
 // ---- 계정 (쿠키 세션이 필요한 요청 — 허용한 사이트 주소에서만, 자격 증명 포함 CORS)
 const credCors = (req, env) => {
   const o = req.headers.get('origin') || '';
-  const ok = SITE_ORIGINS.includes(o) || ADMIN_ORIGINS.includes(o) || (env.AUTH_DEV === '1' && /^http:\/\/localhost(:\d+)?$/.test(o));
+  const ok = SITE_ORIGINS.includes(o) || o === 'https://design.tickermap.kr' || ADMIN_ORIGINS.includes(o) || (env.AUTH_DEV === '1' && /^http:\/\/localhost(:\d+)?$/.test(o));
   return ok ? { 'access-control-allow-origin': o, 'access-control-allow-credentials': 'true', 'access-control-allow-headers': 'content-type', 'access-control-allow-methods': 'GET,POST,OPTIONS', 'vary': 'Origin' } : {};
 };
 // AI 문장 검색: 사이트·미리보기(*.tickermap.pages.dev)는 쿠키 포함 허용(로그인이면 횟수 더), 그 밖은 쿠키 없이
@@ -319,6 +321,8 @@ async function account(req, env, path) {
     if (u) await wipe(env, u.uid);
     await env.DB.batch([
       env.DB.prepare('DELETE FROM prefs WHERE auth_id=?').bind(A.id),
+      env.DB.prepare('DELETE FROM pf_member WHERE auth_id=?').bind(A.id),
+      env.DB.prepare('DELETE FROM pf_code WHERE auth_id=?').bind(A.id),
       env.DB.prepare('DELETE FROM ai_log WHERE who=?').bind('u:' + A.id),        // 문장으로 찾기 기록
       env.DB.prepare('DELETE FROM session WHERE userId=?').bind(A.id),
       env.DB.prepare('DELETE FROM account WHERE userId=?').bind(A.id),
@@ -417,6 +421,7 @@ async function internal(req, env, path) {
   if (!env.ALERT_KEY || req.headers.get('authorization') !== `Bearer ${env.ALERT_KEY}`) return json({ error: 'forbidden' }, 403);
   if (path === '/internal/subs') {
     await env.DB.prepare('DELETE FROM auth_log WHERE at < ?').bind(Date.now() - 365 * DAY).run().catch(() => { });
+    await env.DB.prepare('DELETE FROM pf_code WHERE sent < ?').bind(Date.now() - 2 * DAY).run().catch(() => { });   // 확인 안 된 이메일은 이틀 뒤 지움
     await env.DB.prepare('DELETE FROM alert_log WHERE at < ?').bind(Date.now() - 90 * DAY).run().catch(() => { });
     await env.DB.prepare('DELETE FROM admin_audit WHERE at < ?').bind(Date.now() - 730 * DAY).run().catch(() => { });   // 보안 기록은 1년 보관 (매일 아침 알림 때 정리)                    // 알림 받을 사용자와 후보함 (필요한 필드만)
     const rows = (await env.DB.prepare("SELECT u.uid, w.data, p.data pdata FROM users u LEFT JOIN watch w ON w.uid=u.uid LEFT JOIN portfolio p ON p.uid=u.uid WHERE u.chat_id IS NOT NULL AND u.mode<>'off'").all()).results;
@@ -496,9 +501,10 @@ export default {
   async fetch(req, env, ctx) {
     const path = new URL(req.url).pathname.replace(/\/$/, '') || '/';
     const cred = path.startsWith('/api/auth/') || path.startsWith('/api/account/');
-    if (req.method === 'OPTIONS') return new Response(null, { headers: path.startsWith('/admin/') ? adminCors(req, env) : path === '/ai/screen' ? { ...aiCors(req, env), 'access-control-max-age': '86400' } : cred ? { ...credCors(req, env), 'access-control-max-age': '86400' } : CORS });
+    if (req.method === 'OPTIONS') return new Response(null, { headers: path.startsWith('/admin/') ? adminCors(req, env) : path.startsWith('/pf/') ? { ...pfCors(req, env), 'access-control-max-age': '86400' } : path === '/ai/screen' ? { ...aiCors(req, env), 'access-control-max-age': '86400' } : cred ? { ...credCors(req, env), 'access-control-max-age': '86400' } : CORS });
     try {
       if (path.startsWith('/api/auth/')) return withCors(await makeAuth(env).handler(req), credCors(req, env));
+      if (path.startsWith('/pf/')) return await pf(req, env, path);
       if (path.startsWith('/admin/')) return await admin(req, env, path);
       if (path.startsWith('/api/account/')) return await account(req, env, path);
       if (path === '/ai/screen' && req.method === 'POST') {

@@ -1,7 +1,7 @@
 // ---- 관리자 API (admin.tickermap.kr 전용)
 // 잠금 두 겹: ① admin.tickermap.kr 주소 자체는 Cloudflare Access(이메일 인증)로 막고
 //            ② 여기서 다시 로그인 세션 + 관리자 이메일 목록(ADMIN_EMAILS, Cloudflare 변수 — 쉼표로 여러 개) 확인
-// 관리자가 부른 모든 요청은 admin_audit에 남김. 1단계는 보기 전용 (조치 기능 없음)
+// 관리자가 부른 모든 요청은 admin_audit에 남김. 조치는 등급 변경(/admin/tier) 하나뿐, 나머지는 보기 전용
 import { makeAuth, isNoEmail } from './auth.js';
 
 export const ADMIN_ORIGINS = ['https://admin.tickermap.kr'];
@@ -40,6 +40,16 @@ export async function admin(req, env, path) {
 
   if (path === '/admin/me') return out({ email: s.user.email, name: s.user.name }, h);
 
+  if (path === '/admin/tier') {                          // 등급 변경: 1 가입 회원 · 2 Lyra · 3 Vega
+    if (req.method !== 'POST' || !h['access-control-allow-origin']) return out({ error: 'forbidden' }, h, 403);
+    const b = await req.json().catch(() => ({})) || {}, id = String(b.id || ''), tier = +b.tier;
+    if (![1, 2, 3].includes(tier) || !(await one(env, 'SELECT id FROM "user" WHERE id=?', id)).id) return out({ error: 'bad request' }, h, 400);
+    const old = (await one(env, 'SELECT tier FROM pf_member WHERE auth_id=?', id)).tier || 1, t = Date.now();
+    await env.DB.prepare('INSERT INTO pf_member (auth_id, tier, vega_at, u) VALUES (?1,?2,?3,?4) ON CONFLICT(auth_id) DO UPDATE SET tier=excluded.tier, vega_at=COALESCE(excluded.vega_at,vega_at), u=excluded.u').bind(id, tier, tier === 3 ? t : null, t).run();
+    await audit(`${id} ${old}→${tier}`);
+    return out({ id, tier }, h);
+  }
+
   if (path === '/admin/overview') {
     await audit();
     const days = Math.min(+q('days') || 30, 90), from = kstDay(Date.now() - (days - 1) * DAY), fromMs = Date.parse(from + 'T00:00:00+09:00');
@@ -62,9 +72,13 @@ export async function admin(req, env, path) {
     };
     const wl = (await all(env, 'SELECT data FROM watch')).map(r => { try { return JSON.parse(r.data).filter(x => !x.del).length; } catch (e) { return 0; } }).filter(n => n > 0);
     tot.watch_users = wl.length; tot.watch_items = wl.reduce((a, b) => a + b, 0);
+    const pf = {
+      ...(await one(env, 'SELECT SUM(tier=2) lyra, SUM(tier=3) vega, SUM(opened_at >= ?) opened, SUM(news_at IS NOT NULL) news FROM pf_member', fromMs)),
+      ...Object.fromEntries((await all(env, "SELECT t, SUM(n) n FROM stats WHERE d >= ? AND k='o' GROUP BY t", from)).map(r => [r.t.toLowerCase().replace('-', '_'), r.n])),
+    };
     const al = await one(env, 'SELECT COUNT(*) n, SUM(ok) ok FROM alert_log WHERE at >= ?', now - 7 * DAY).catch(() => ({}));
     return out({
-      asof: kstDay(), days, from, series, tot, alerts7: { n: al.n || 0, ok: al.ok || 0 },
+      asof: kstDay(), days, from, series, tot, pf, alerts7: { n: al.n || 0, ok: al.ok || 0 },
       signups: signups2, logins: logins.map(r => ({ d: new Date(r.dd * DAY).toISOString().slice(0, 10), n: r.n, uu: r.uu })),
       top_v: await top('v'), top_w: await top('w'), top_c: await top('c'),
       pages: await all(env, "SELECT t, SUM(n) n FROM stats WHERE d >= ? AND k = 'p' GROUP BY t ORDER BY n DESC", c7),
@@ -73,23 +87,25 @@ export async function admin(req, env, path) {
 
   if (path === '/admin/users') {
     const term = q('q').trim(); await audit(term ? 'q=' + term : '');
-    const off = Math.max(0, +q('offset') || 0);
-    const where = term ? 'WHERE (u.email LIKE ? OR u.name LIKE ? OR u.id = ?)' : '';
-    const b = term ? [`%${term}%`, `%${term}%`, term] : [];
+    const off = Math.max(0, +q('offset') || 0), tr = [2, 3].includes(+q('tier')) ? +q('tier') : 0;
+    const cond = [], b = [];
+    if (term) { cond.push('(u.email LIKE ? OR u.name LIKE ? OR u.id = ? OR m.mail LIKE ?)'); b.push(`%${term}%`, `%${term}%`, term, `%${term}%`); }
+    if (tr) { cond.push('m.tier = ?'); b.push(tr); }
+    const where = cond.length ? 'WHERE ' + cond.join(' AND ') : '';
     const rows = await all(env, `SELECT u.id, u.name, u.email, u.createdAt,
         (SELECT group_concat(providerId) FROM account a WHERE a.userId = u.id) prov,
         (SELECT MAX(at) FROM auth_log l WHERE l.auth_id = u.id AND l.ev = 'login') last_login,
         (SELECT COUNT(*) FROM session s WHERE s.userId = u.id AND s.expiresAt > ?) sess,
-        x.uid, x.chat_id IS NOT NULL tg, x.mode, w.data wdata, p.data pdata,
+        x.uid, x.chat_id IS NOT NULL tg, x.mode, w.data wdata, p.data pdata, m.tier, m.why, m.mail, m.news_at, m.opened_at,
         (SELECT COUNT(*) FROM devices dv WHERE dv.uid = x.uid) devs
-      FROM "user" u LEFT JOIN users x ON x.auth_id = u.id LEFT JOIN watch w ON w.uid = x.uid LEFT JOIN portfolio p ON p.uid = x.uid
+      FROM "user" u LEFT JOIN users x ON x.auth_id = u.id LEFT JOIN watch w ON w.uid = x.uid LEFT JOIN portfolio p ON p.uid = x.uid LEFT JOIN pf_member m ON m.auth_id = u.id
       ${where} ORDER BY u.createdAt DESC LIMIT 50 OFFSET ?`, Date.now(), ...b, off);
     const cnt = (s, f) => { try { const a = JSON.parse(s || '[]'); return f(a); } catch (e) { return 0; } };
     const anon = await one(env, 'SELECT COUNT(*) n, SUM(chat_id IS NOT NULL) tg FROM users WHERE auth_id IS NULL');
     return out({
       offset: off, anon: { n: anon.n || 0, tg: anon.tg || 0 },
       rows: rows.map(r => ({
-        id: r.id, name: r.name, email: mask(r.email), created: typeof r.createdAt === 'number' ? r.createdAt : Date.parse(r.createdAt) || +r.createdAt, prov: (r.prov || '').split(',').filter(Boolean),
+        id: r.id, name: r.name, email: mask(r.email) || mask(r.mail), own_mail: !!r.mail, tier: r.tier || 1, why: r.why, news: !!r.news_at, opened: r.opened_at, created: typeof r.createdAt === 'number' ? r.createdAt : Date.parse(r.createdAt) || +r.createdAt, prov: (r.prov || '').split(',').filter(Boolean),
         last_login: r.last_login, sessions: r.sess, tg: !!r.tg, mode: r.mode, devices: r.devs || 0,
         watch: cnt(r.wdata, a => a.filter(x => !x.del).length), pf: cnt(r.pdata, a => (a.items || []).length),
       })),
