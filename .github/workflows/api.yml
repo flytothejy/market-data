@@ -34,3 +34,4 @@ jobs:
           if grep -q 'D1_DATABASE_ID' wrangler.toml; then echo "::error::wrangler.toml에 D1 database_id를 넣어 주세요"; exit 1; fi
           npx wrangler d1 migrations apply tickermap --remote
           npx wrangler deploy
+          echo "등록된 비밀값 이름:"; npx wrangler secret list | grep -oE '"name": *"[^"]+"' || true
