@@ -41,21 +41,17 @@ const build=()=>{
  cv.width=W*dpr;cv.height=H*dpr;K=(q.height-(W<861?70:56))/8.2;O=[q.left-r.left+q.width*(W<861?.5:.52),q.top-r.top+q.height*.53];
  base=document.createElement('canvas');base.width=cv.width;base.height=cv.height;const g=base.getContext('2d');g.scale(dpr,dpr);
  g.fillStyle='#08090D';g.fillRect(0,0,W,H);
- // 하늘은 거문고자리 둘레만 밝고, 글자와 숫자 뒤로 갈수록 비운다. lit은 0(비움)~1(밝음)
- const top=q.top-r.top,end=top+q.height,rx=W<861?W*.6:W*.3,ry=q.height*(W<861?.56:.72),st=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)},
-  lit=(x,y)=>st((1.45-Math.hypot((x-O[0])/rx,(y-O[1])/ry))/.85)*st((end+14-y)/70);
+ // 하늘은 끝까지 이어지고, 거문고자리에서 멀어질수록(글자와 숫자 쪽) 별이 드물고 작고 흐려진다. lit: 별자리 1 → 먼 곳 FL
+ const FL=.17,rx=W<861?W*.8:W*.34,ry=q.height*(W<861?.62:.8),lit=(x,y)=>FL+(1-FL)*Math.exp(-(((x-O[0])/rx)**2+((y-O[1])/ry)**2)*1.1);
  // 은하수: 고운 별가루를 띠 모양으로 뿌린다
- seed=7;const L=Math.hypot(W,H),n=Math.min(42000,W*H/24),ux=.42,uy=.907;
- for(let i=0;i<n;i++){const a=(rnd()-.5)*L*1.3,b=(rnd()+rnd()+rnd()-1.5)*Math.max(230,W*.27),x=O[0]+W*.04+a*ux+b*uy,y=O[1]+a*uy-b*ux,e=rnd(),k=lit(x,y),v=rnd();if(k<.02)continue;g.fillStyle=`rgba(${e<.5?'176,192,232':'226,218,214'},${((.05+.32*v**3)*k).toFixed(3)})`;const z=.5+rnd()*.7;g.fillRect(x,y,z,z)}
+ seed=7;const L=Math.hypot(W,H),n=Math.min(52000,W*H/19),ux=.42,uy=.907;
+ for(let i=0;i<n;i++){const a=(rnd()-.5)*L*1.3,b=(rnd()+rnd()+rnd()-1.5)*Math.max(230,W*.27),x=O[0]+W*.04+a*ux+b*uy,y=O[1]+a*uy-b*ux,e=rnd(),k=lit(x,y),v=rnd();if(rnd()>k*1.15)continue;g.fillStyle=`rgba(${e<.5?'176,192,232':'226,218,214'},${((.06+.34*v**3)*(.45+.55*k)).toFixed(3)})`;const z=.5+rnd()*.7;g.fillRect(x,y,z,z)}
  tw=[];
- for(const [ra,de,m,bv] of SKY){if(ra===279.23&&m<.5)continue;const [x,y]=proj(ra,de);if(x<-9||y<-9||x>W+9||y>H+9)continue;const k=lit(x,y);if(k<.05||k<.3&&m>5)continue;const dim=.15+.85*k;
-  const R=Math.max(.62,3.05-.31*m),al=Math.max(.34,Math.min(1,1.36-.1*m))*dim,c=tint(bv);
+ for(const [ra,de,m,bv] of SKY){if(ra===279.23&&m<.5)continue;const [x,y]=proj(ra,de);if(x<-9||y<-9||x>W+9||y>H+9)continue;const k=lit(x,y);if(rnd()>k*1.3)continue;const dim=.4+.6*k;
+  const R=Math.max(.62,3.05-.31*m)*(.62+.38*k),al=Math.max(.34,Math.min(1,1.36-.1*m))*dim,c=tint(bv);
   if(m<5.2)tw.push([x,y,R,al,c,rnd()*6.3,.5+rnd()]);
   else{g.fillStyle=`rgba(${c},${al.toFixed(2)})`;g.beginPath();g.arc(x,y,R,0,7);g.fill()}}
- for(let i=0;i<26;i++){const a=(rnd()-.5)*L*1.2,b=(rnd()+rnd()-1)*W*.1,x=O[0]+W*.04+a*ux+b*uy,y=O[1]+a*uy-b*ux,r=L*(.09+.1*rnd()),h=g.createRadialGradient(x,y,0,x,y,r);h.addColorStop(0,`rgba(120,134,178,${.05*lit(x,y)})`);h.addColorStop(1,'rgba(120,134,178,0)');g.fillStyle=h;g.fillRect(x-r,y-r,2*r,2*r)}
- // 안개가 글자 쪽으로 번진 부분을 바탕색으로 덮는다
- {const g1=g.createLinearGradient(0,end-30,0,end+30);g1.addColorStop(0,'rgba(8,9,13,0)');g1.addColorStop(1,'rgba(8,9,13,.8)');g.fillStyle=g1;g.fillRect(0,end-30,W,H-end+30);
-  const g2=W<861?g.createLinearGradient(0,top-60,0,top+20):g.createLinearGradient(W*.42,0,W*.56,0);g2.addColorStop(0,'rgba(8,9,13,.8)');g2.addColorStop(1,'rgba(8,9,13,0)');g.fillStyle=g2;W<861?g.fillRect(0,0,W,top+20):g.fillRect(0,0,W*.56,end)}
+ for(let i=0;i<26;i++){const a=(rnd()-.5)*L*1.2,b=(rnd()+rnd()-1)*W*.1,x=O[0]+W*.04+a*ux+b*uy,y=O[1]+a*uy-b*ux,r=L*(.09+.1*rnd()),h=g.createRadialGradient(x,y,0,x,y,r);h.addColorStop(0,`rgba(120,134,178,${(.052*lit(x,y)).toFixed(4)})`);h.addColorStop(1,'rgba(120,134,178,0)');g.fillStyle=h;g.fillRect(x-r,y-r,2*r,2*r)}
  P=LY.map(p=>proj(...p));cv.dpr=dpr};
 const glow=(x,y,r,c,a)=>{const g=cx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,`rgba(${c},${a})`);g.addColorStop(.25,`rgba(${c},${a*.35})`);g.addColorStop(1,`rgba(${c},0)`);cx.fillStyle=g;cx.beginPath();cx.arc(x,y,r,0,7);cx.fill()};
 const draw=now=>{
