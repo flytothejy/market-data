@@ -102,6 +102,13 @@ if (/[?&]error/.test(location.search)) { login('login', 'e_login'); history.repl
   }
 }
 
+// 복사: 앱 안 브라우저는 새 방식(clipboard)을 막는 곳이 많아, 누른 순간에 바로 되는 예전 방식을 먼저 쓴다
+const copyText = async t => {
+  const e = document.createElement('textarea'); e.value = t; e.readOnly = true; e.style.cssText = 'position:fixed;left:0;top:0;opacity:0;font-size:16px'; document.body.append(e);
+  let ok = false; try { e.focus({ preventScroll: true }); e.select(); e.setSelectionRange(0, t.length); ok = document.execCommand('copy'); } catch { } e.remove();
+  if (ok) return true; try { await navigator.clipboard.writeText(t); return true; } catch { return false; }
+};
+
 // ---- 잠긴 자리: 로그인 · Lyra 열기(한 줄, 이메일을 모르는 로그인만 번호 확인) · Vega 요청
 const GATE = (() => {
   let S = { step: 0, why: '', mail: '', news: false, err: '', fix: '', to: 0, busy: false }, T, ask = false, done = () => { };
@@ -121,7 +128,10 @@ const GATE = (() => {
     const b = e.target.closest('[data-op]'); if (!b) return; const o = b.dataset.op;
     if (o === 'login') login(); else if (o === 'go') { S.step = 1; hit('o', 'LYRA-CLICK'); draw('#ofw'); } else if (o === 'fix') { S.mail = S.fix; S.err = S.fix = ''; draw('#ofm'); }
     else if (o === 'back') { S.step = 1; S.err = ''; draw('#ofm'); } else if (o === 'again') send();
-    else if (o === 'copy') { hit('o', 'VEGA-COPY'); const ok = () => { b.textContent = X('copied'); setTimeout(() => b.textContent = X('copy'), 1800); }, hand = () => { const r = document.createRange(); r.selectNodeContents(b.parentNode.querySelector('.mail')); getSelection().removeAllRanges(); getSelection().addRange(r); }; navigator.clipboard?.writeText ? navigator.clipboard.writeText('vega@tickermap.kr').then(ok, hand) : hand(); }
+    else if (o === 'copy') { hit('o', 'VEGA-COPY'); copyText('vega@tickermap.kr').then(ok => {
+      if (!ok) { const r = document.createRange(); r.selectNodeContents(b.parentNode.querySelector('.mail')); getSelection().removeAllRanges(); getSelection().addRange(r); }
+      b.textContent = X(ok ? 'copied' : 'copyhand'); setTimeout(() => b.textContent = X('copy'), ok ? 1800 : 4000);
+    }); }
   });
   document.addEventListener('submit', async e => {
     const f = e.target; if (!f.matches('.of')) return; e.preventDefault(); if (S.busy) return; const v = n => f.elements[n]?.value.trim() ?? ''; S.err = S.fix = '';
@@ -133,7 +143,7 @@ const GATE = (() => {
   });
   return {
     set(a, f) { ask = a; done = t => { S.step = 0; f(t); }; }, open: html, login: k => `<div class="ask"><p>${X(k)}</p>${btn('login', 'login')}</div>`, plain: k => `<div class="ask"><p>${X(k)}</p></div>`,
-    vega: k => `<div class="ask"><p>${X(k)}</p><span class="mail">vega@tickermap.kr</span><small>${X(ask ? 'v_from2' : 'v_from')}</small><button class="btn f" type="button" data-op="copy">${X('copy')}</button></div>`,
+    vega: k => `<div class="ask"><p>${X(k)}</p><a class="mail" href="mailto:vega@tickermap.kr?subject=Portfolio%20Vega">vega@tickermap.kr</a><small>${X(ask ? 'v_from2' : 'v_from')}</small><button class="btn f" type="button" data-op="copy">${X('copy')}</button></div>`,
   };
 })();
 const spark = (a, r) => { if (!a || a.length < 2) return '<span></span>'; const hi = Math.max(0, ...a), lo = Math.min(0, ...a), k = hi - lo || 1, y = v => (2 + (hi - v) / k * 26).toFixed(1); return `<svg class="sp" viewBox="0 0 84 30" preserveAspectRatio="none" aria-hidden="true"><path d="M0 ${y(0)}H84" class="z"/><polyline class="${r < 0 ? 'm' : ''}" points="${a.map((v, i) => (i / (a.length - 1) * 84).toFixed(1) + ',' + y(v)).join(' ')}"/></svg>`; };

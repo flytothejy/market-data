@@ -59,6 +59,7 @@
 "v_from":["가입한 이메일로 보내주세요","Write from the address you signed up with"],
 "v_from2":["확인받은 이메일로 보내주세요","Write from the address you verified"],
 "copy":["주소 복사","Copy address"],
+"copyhand":["주소를 길게 눌러 복사해주세요","Press and hold the address to copy"],
 "copied":["복사했습니다","Copied"],
 "notnow":["이번 분기 목록에는<br>없는 종목입니다","Not in this<br>quarter’s list"],
 "f_why":["왜 보고 싶은가요?","Why do you want to see it?"],

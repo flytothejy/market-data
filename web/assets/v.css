@@ -35,7 +35,7 @@ footer .in{padding-block:20px 26px}footer p{margin:0}
 .of .er{margin:-6px 0 12px;font-size:14px;line-height:1.45;color:#FFC9A8}.of .er button{text-decoration:underline;text-underline-offset:3px;min-height:32px;color:var(--ink)}
 .of .btn{width:100%}.of .sb{display:flex;justify-content:space-between;margin-top:4px;font-size:14px;color:#9AA0B4}.of .sb button{min-height:44px}.of .sb button:disabled{opacity:.6;cursor:default}
 .of .hd{margin:0 0 16px;font-size:17px;line-height:1.5;color:var(--ink);text-align:center;letter-spacing:-.025em}
-.mail{font-size:19px;letter-spacing:-.01em;color:var(--ice);user-select:all}
+.mail{display:inline-flex;align-items:center;min-height:44px;text-decoration:underline;text-decoration-color:rgb(201 219 255/.35);text-underline-offset:5px;font-size:19px;letter-spacing:-.01em;color:var(--ice);user-select:all}
 footer .in{display:flex;flex-wrap:wrap;gap:6px 24px}footer p{flex:1 1 320px}footer nav{display:flex;gap:20px}footer nav a{min-height:44px;margin-block:-11px;display:flex;align-items:center}footer nav a:hover{color:var(--ink)}
 .lg{display:flex;align-items:center}
 .sug{display:flex;justify-content:center;align-items:center;gap:6px;min-height:44px;background:#1A1D27;font-size:14px}.sug a,.sug button{min-height:44px;display:flex;align-items:center;padding:0 10px}.sug button{color:#9AA0B4}
