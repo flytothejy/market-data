@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="{{lang}}" data-r="{{r}}" data-page="account">
+<head>
+<meta charset="utf-8">
+<title>{{account_title}}</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+{{meta}}<meta name="theme-color" content="#08090D">
+<link rel="icon" href="{{r}}./assets/icon.svg" type="image/svg+xml">
+<link rel="manifest" href="{{r}}manifest.webmanifest">
+<link rel="apple-touch-icon" href="{{r}}assets/app/apple-180.png">
+<link rel="preload" href="{{r}}assets/fonts/suit.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="{{r}}assets/v.css">
+<style>
+main{max-width:640px;margin-inline:auto;padding:44px 0 90px}
+h1{margin:0 0 28px;font-size:clamp(34px,4.4vw,48px);font-weight:400;line-height:1.2;letter-spacing:-.05em;overflow-wrap:anywhere}
+main h2{margin:58px 0 4px;font-size:24px;font-weight:400;letter-spacing:-.04em}main h2+p{margin:0 0 14px;font-size:14px;color:#9AA0B4}
+.ls{margin:0;border-top:1px solid #343846}.ls>div{display:flex;align-items:center;justify-content:space-between;gap:20px;min-height:56px;padding:8px 0;border-bottom:1px solid var(--line);font-size:17px;letter-spacing:-.02em}
+h2+.ls{margin-top:16px}.ls dt,.ls .t{color:var(--text)}.ls dd{margin:0;text-align:right;overflow-wrap:anywhere}.ls small{display:block;font-size:14px;color:#9AA0B4;overflow-wrap:anywhere}.ls .t{font-size:15px;white-space:nowrap}
+.ls a{color:var(--ice);min-height:44px;display:flex;align-items:center}
+.sw{display:flex;align-items:center;gap:12px;min-height:44px;flex:none}.sw i{position:relative;width:46px;height:26px;border-radius:13px;background:#343846;transition:background .2s}.sw i::after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#A6ABBD;transition:.2s var(--ease)}
+.sw[aria-checked=true] i{background:var(--ice)}.sw[aria-checked=true] i::after{translate:20px 0;background:#0B1020}.sw:disabled{opacity:.6}
+.end{display:flex;flex-wrap:wrap;gap:12px;margin-top:58px}main>.btn{margin-top:18px}.quiet{border-color:transparent;background:none;color:#FFC9A8}
+.in-login{max-width:400px}.in-login .so{display:flex;justify-content:center;align-items:center;width:100%;min-height:52px;margin-top:10px;border-radius:8px;font-size:16px;font-weight:500}.in-login p{margin:0 0 22px;font-size:17px;color:var(--text)}.in-login .fine{margin:18px 0 0;font-size:13px;color:#9AA0B4}.in-login .fine a{text-decoration:underline;text-underline-offset:3px}
+.dl .no{margin:0 0 20px;font-size:16px;line-height:1.6;color:#C3C8D6}
+@media(max-width:700px){main{padding:26px 0 64px}.end .btn{flex:1}}
+</style>
+</head>
+<body data-tier="0" data-state="load">
+<header id="top"><div class="in">
+  <a class="logo" href="./"><svg viewBox="0 0 26 26" aria-hidden="true"><circle cx="7" cy="7" r="5.5" fill="#C9DBFF"/><circle cx="19" cy="7" r="3" fill="#7C86A3"/><circle cx="7" cy="19" r="3" fill="#7C86A3"/><circle cx="19" cy="19" r="6.5" fill="#C9DBFF" opacity=".14"/><path d="M19 11.2C19.35 16.9 21.1 18.65 26.8 19C21.1 19.35 19.35 21.1 19 26.8C18.65 21.1 16.9 19.35 11.2 19C16.9 18.65 18.65 16.9 19 11.2Z" fill="#DCE8FF"/><circle cx="19" cy="19" r="2.9" fill="#fff"/></svg>{{brand}}</a>
+  <div class="act"><a class="lg" href="{{alt}}" lang="{{altlang}}" hreflang="{{altlang}}">{{altname}}</a><button class="lg" type="button" id="me">{{login}}</button><button class="btn f" type="button" id="join">{{join}}</button></div>
+</div></header>
+<div class="in"><main id="ac"></main></div>
+<footer><div class="in"><p>{{disc}}</p><nav><a href="terms">{{terms}}</a><a href="privacy">{{privacy}}</a></nav></div></footer>
+<script>window.TX={{tx}}</script>
+<script src="{{r}}assets/v-core.js"></script>
+<script src="{{r}}assets/v-account.js"></script>
+</body>
+</html>

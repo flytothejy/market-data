@@ -14,6 +14,7 @@ const PFDEMO = (() => {
   const C = Q.at(-1), on = !C.off, P = Q.slice(0, -1), row = (z, t) => { const p = pr[t].slice(z.i0, z.i1 + 1).map(x => x / pr[t][z.i0] - 1); return [t, r6(z.r(t)), sp(p)]; }, desc = L => L.sort((a, b) => (b[1] ?? 0) - (a[1] ?? 0) || (a[0] < b[0] ? -1 : 1)), id = z => z.y + 'Q' + z.q, spath = z => spy.slice(z.i0, z.i1 + 1).map(x => r6(x / spy[z.i0] - 1));
   const pub = { last: D.at(-1), quarters: Q.filter(z => !z.off).map(z => ({ y: z.y, q: z.q, start: D[z.i0], v: r6(z.v), l: r6(z.l), s: r6(z.s), n: [10, 30], closed: z !== C })), cur: { y: C.y, q: C.q, start: C.T[0], started: on, end: C.T.at(-1) }, elig: 560 }, cap = t => (6 + all.indexOf(t) ** 2.1) * 2e9;
   const W = { rank: 7, mcap: 9e10, eff: [.93, .31], own: [.88, 2.1e9], disc: [.41, .12], cash: [.72, .046, 0], trend: [.81, .17], rnd: [.55, .013], rev: [.77, .42], revq: [.9, 1.3] };
+  let news = true;
   const wait = v => new Promise(ok => setTimeout(() => ok(v), 200));
   addEventListener('DOMContentLoaded', bar); if (document.readyState !== 'loading') bar();
   function bar() {
@@ -35,8 +36,14 @@ const PFDEMO = (() => {
     if (path === '/pf/open') { if (!body.mail) return wait({ error: 'mail' }); return wait({ step: 'code', sec: 60 }); }
     if (path === '/pf/code') { if (body.code === '000000') return wait({ error: 'code', left: 4 }); sessionStorage.setItem(KEY, 2); setTimeout(() => location.reload(), 260); return wait({ tier: 2 }); }
     if (path.endsWith('/sign-in/social')) { sessionStorage.setItem(KEY, 1); return wait({ url: location.href }); }
-    if (path.endsWith('/get-session')) return wait({ user: { name: '예시 회원', email: 'example@example.com' } });
+    if (path.endsWith('/get-session')) return wait({ session: { id: 1 }, user: { name: '예시 회원', email: 'example@example.com' } });
     if (path.endsWith('/sign-out')) { sessionStorage.setItem(KEY, 0); return wait({}); }
+    if (path === '/api/account/me') return wait(T ? { user: { name: EN ? 'Example member' : '예시 회원', email: 'example@example.com', since: '2026-12-01T00:00:00Z' }, providers: ['google'], items: 0 } : { error: 'login' });
+    if (path === '/pf/me') { if (body) news = body.news; return wait({ tier: T, mail: 'example@example.com', news }); }
+    if (path.endsWith('/list-sessions')) return wait([{ id: 1, userAgent: navigator.userAgent, updatedAt: Date.now() }, { id: 2, userAgent: 'Windows Chrome/1', updatedAt: Date.now() - 2e8 }]);
+    if (path.endsWith('/revoke-other-sessions')) return wait({ status: true });
+    if (path.endsWith('/account/log')) return wait({ log: [{ ev: 'login', ua: navigator.userAgent, at: Date.now() }, { ev: 'device_link', ua: 'Windows Chrome/1', at: Date.now() - 2e8 }] });
+    if (path.endsWith('/account/delete')) { sessionStorage.setItem(KEY, 0); return wait({ deleted: true }); }
     return wait({});
   };
 })();

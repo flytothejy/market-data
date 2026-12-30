@@ -5,11 +5,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SITE = os.environ.get("SITE_URL", "https://tickermap.kr").rstrip("/")
-PAGES = {"landing": ("index.html", ""), "now": ("now.html", "now"), "pick": ("pick.html", "pick")}
-
-
-DOCS = {"terms": ("이용약관·투자 위험 고지 | 티커맵", "티커맵 이용약관과 투자 위험 고지. 정보 제공 서비스이며 투자 권유가 아닙니다."),
-        "privacy": ("개인정보처리방침 | 티커맵", "티커맵 개인정보처리방침. 무엇을 어디에 얼마나 저장하는지, 지우는 방법.")}
+PAGES = {"landing": ("index.html", ""), "now": ("now.html", "now"), "pick": ("pick.html", "pick"),
+         "account": ("account.html", "account"), "terms": ("terms.html", "terms"), "privacy": ("privacy.html", "privacy")}
 
 
 def label(m):
@@ -21,15 +18,18 @@ def label(m):
     return re.sub(r"<tr>.*?</tr>", row, m[0], flags=re.S)
 
 
-def docs(site, tx):
-    """약관·개인정보처리방침: 본문은 screens/docs/*.html (한국어만)"""
-    tpl = (ROOT / "screens/doc.html").read_text(encoding="utf-8")
-    js = json.dumps({k: x for k, x in tx.items() if not re.search(r"_(title|desc)$", k)}, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
-    for n, (title, desc) in DOCS.items():
-        body = re.sub(r"<table>.*?</table>", label, (ROOT / f"screens/docs/{n}.html").read_text(encoding="utf-8"), flags=re.S)
-        meta = f'<meta name="description" content="{desc}">\n<link rel="canonical" href="{SITE}/hub/{n}">\n'
-        v = {**tx, "lang": "ko", "r": "", "page": n, "title": title, "meta": meta, "alt": "en/", "altlang": "en", "altname": "English", "tx": js, "doc": body}
-        (Path(site) / "hub" / f"{n}.html").write_text(re.sub(r"\{\{(\w+)\}\}", lambda m: v[m[1]], tpl), encoding="utf-8")
+def notes(site, T):
+    """안내 화면: 없는 주소(한국어 /404.html, 영어 /hub/en/404.html), 오프라인(두 언어를 한 파일에)"""
+    tpl, hub = (ROOT / "screens/note.html").read_text(encoding="utf-8"), Path(site) / "hub"
+    put = lambda f, v: f.write_text(re.sub(r"\{\{(\w+)\}\}", lambda m: v[m[1]], tpl), encoding="utf-8")
+    part = lambda t, h, p, btn: f"<h1>{t[h]}</h1><p>{t[p]}</p>{btn}"
+    L = [{k: v[i] for k, v in T.items()} for i in (0, 1)]
+    for i, f in ((0, Path(site) / "404.html"), (1, hub / "en/404.html")):
+        home = "/hub/en/" if i else "/hub/"
+        put(f, {**L[i], "lang": "en" if i else "ko", "title": L[i]["404_title"], "home": home, "body": part(L[i], "nf", "nf2", f'<a class="btn" href="{home}">{L[i]["nfgo"]}</a>')})
+    again = lambda t: f'<button class="btn" type="button" onclick="location.reload()">{t["retry"]}</button>'
+    put(hub / "offline.html", {**L[0], "lang": "ko", "title": L[0]["brand"], "home": "/hub/", "body": f'<div id="ko">{part(L[0], "off", "off2", again(L[0]))}</div><div id="en" lang="en" hidden>{part(L[1], "off", "off2", again(L[1]))}</div>'
+        "<script>if(location.pathname.includes('/en/')){document.documentElement.lang='en';document.getElementById('ko').hidden=true;document.getElementById('en').hidden=false}addEventListener('online',()=>location.reload())</script>"})
 
 
 def main(site):
@@ -40,7 +40,7 @@ def main(site):
         for name, (f, path) in PAGES.items():
             url = lambda en: f"{SITE}/hub/{'en/' if en else ''}{path}"
             e = lambda s: s.replace("&", "&amp;").replace('"', "&quot;")
-            if name == "pick":      # 종목마다 내용이 다르고 회원 화면이라 검색 제외
+            if name in ("pick", "account"):      # 종목마다 내용이 다르거나 회원 화면이라 검색 제외
                 meta = '<meta name="robots" content="noindex">\n'
             else:
                 meta = (f'<meta name="description" content="{e(tx[name + "_desc"])}">\n<link rel="canonical" href="{url(i)}">\n'
@@ -52,10 +52,13 @@ def main(site):
             drop = {k for k in tx if re.search(r"_(title|desc)$", k)}
             v = {**tx, "lang": lang, "r": "../" if i else "", "meta": meta, "alt": ("../" if i else "en/") + path, "altlang": "ko" if i else "en", "altname": "한국어" if i else "English",
                  "tx": json.dumps({k: x for k, x in tx.items() if k not in drop}, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")}
-            s = (ROOT / f"screens/{name}.html").read_text(encoding="utf-8")
+            doc = ROOT / f"screens/docs/{name}{'.en' if i else ''}.html"      # 약관·방침: 틀은 doc.html, 본문은 screens/docs/
+            if doc.exists():
+                v.update(page=name, title=tx[name + "_title"], doc=re.sub(r"<table>.*?</table>", label, doc.read_text(encoding="utf-8"), flags=re.S))
+            s = (ROOT / f"screens/{'doc' if doc.exists() else name}.html").read_text(encoding="utf-8")
             s = re.sub(r"\{\{(\w+)\}\}", lambda m: v[m[1]], s)
             (out / f).write_text(s, encoding="utf-8")
-    docs(site, {k: v[0] for k, v in T.items()})
+    notes(site, T)
     print("새 화면", len(PAGES), "x 2개 언어")
 
 

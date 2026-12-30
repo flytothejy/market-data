@@ -497,19 +497,12 @@ def canon(site):
     skip = {"stock.html", "investors.html"}
     for f in hub.glob("*.html"):
         s = f.read_text(encoding="utf-8")
-        if f.name == "offline.html":
-            s = s.replace("<head>", '<head>\n<meta name="robots" content="noindex">', 1)
-        elif f.name not in skip and 'rel="canonical"' not in s:
+        if f.name not in skip and 'rel="canonical"' not in s:
             path = "hub/" if f.name == "index.html" else "hub/" + f.name[:-5]
             s = s.replace("<title>", f'<link rel="canonical" href="{SITE_URL}/{path}">\n<meta property="og:image" content="{SITE_URL}/{OG_IMAGE}">\n'
                           f'<link rel="alternate" type="application/rss+xml" title="티커맵 새 소식" href="{SITE_URL}/hub/feed.xml">\n<title>', 1)
         f.write_text(s, encoding="utf-8")
-    # 없는 주소는 404 (Cloudflare Pages는 404.html이 없으면 첫 화면을 200으로 돌려줌)
-    (site / "404.html").write_text("""<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex"><title>페이지를 찾을 수 없어요 | 티커맵</title>
-<style>body{margin:0;font-family:system-ui,-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;background:#fafaf8;color:#1c1b19;display:flex;min-height:100vh;align-items:center;justify-content:center;text-align:center;padding:24px}
-a{display:inline-block;margin-top:14px;padding:10px 16px;border-radius:10px;background:#1c1b19;color:#fff;text-decoration:none}p{color:#6b6a65}</style></head>
-<body><div><h1 style="font-size:22px">페이지를 찾을 수 없어요</h1><p>주소가 바뀌었거나 없는 종목일 수 있어요.</p><a href="/hub/">티커맵 홈으로</a></div></body></html>""", encoding="utf-8")
+    # 없는 주소 안내(404.html)와 오프라인 안내는 scripts/build_screens.py 가 만든다
 
 
 if __name__ == "__main__":

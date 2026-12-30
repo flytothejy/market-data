@@ -51,41 +51,52 @@ const dialog = html => {
   document.body.append(d); d.querySelector('.x').onclick = () => d.close(); d.onclick = e => { if (e.target === d) { const r = d.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) d.close(); } }; d.onclose = () => d.remove(); d.showModal(); return d;
 };
 const clean = () => { const u = new URL(location.href); for (const k of ['login', 'error', 'error_description', 'new']) u.searchParams.delete(k); return u; };
+// 로그인 단추 셋. back을 주면 로그인 뒤 그 주소로 간다
+const social = (box, back, bad) => box.querySelectorAll('[data-so]').forEach(b => b.onclick = async () => {
+  const u = back || clean().href, e = clean(); e.searchParams.set('error', '1'); box.querySelectorAll('[data-so]').forEach(x => x.disabled = true);
+  try { const j = await call('/api/auth/sign-in/social', { provider: b.dataset.so, callbackURL: u, newUserCallbackURL: u, errorCallbackURL: e.href }); if (!j.url) throw 0; location.href = j.url; } catch { bad(); }
+});
+const socials = () => ['google', 'kakao', 'naver'].map(p => `<button class="so ${p}" type="button" data-so="${p}">${X(p)}</button>`).join('') + (/KAKAOTALK/i.test(navigator.userAgent) ? `<p class="fine">${X('inapp')} <a href="kakaotalk://web/openExternal?url=${encodeURIComponent(location.href)}">${X('outside')}</a></p>` : '') + `<p class="fine">${X('agree', '')}</p>`;
 function login(title = 'login', err) {
-  const kk = /KAKAOTALK/i.test(navigator.userAgent);
-  const d = dialog(`<h2>${X(title)}</h2>${err ? `<p class="er" role="alert">${X(err)}</p>` : ''}${['google', 'kakao', 'naver'].map(p => `<button class="so ${p}" type="button" data-so="${p}">${X(p)}</button>`).join('')}${kk ? `<p class="fine">${X('inapp')} <a href="kakaotalk://web/openExternal?url=${encodeURIComponent(location.href)}">${X('outside')}</a></p>` : ''}<p class="fine">${X('agree', ROOT)}</p>`);
-  d.querySelectorAll('[data-so]').forEach(b => b.onclick = async () => {
-    const all = d.querySelectorAll('.so'), u = clean(), e = new URL(u); e.searchParams.set('error', '1'); all.forEach(x => x.disabled = true);
-    try { const j = await call('/api/auth/sign-in/social', { provider: b.dataset.so, callbackURL: u.href, newUserCallbackURL: u.href, errorCallbackURL: e.href }); if (!j.url) throw 0; location.href = j.url; }
-    catch { login(title, 'e_net'); }
-  });
+  const d = dialog(`<h2>${X(title)}</h2>${err ? `<p class="er" role="alert">${X(err)}</p>` : ''}${socials()}`); social(d, null, () => login(title, 'e_net'));
 }
 async function account(tier) {
   const s = await call('/api/auth/get-session').catch(() => null); if (!s?.user) return login();
   const m = s.user.email || '';
-  const d = dialog(`<h2>${esc(s.user.name || X('account'))}</h2><dl><div><dt>${X('a_mail')}</dt><dd>${/@users\.noreply\./.test(m) || !m ? X('none') : esc(m)}</dd></div><div><dt>${X('a_tier')}</dt><dd>${X('t' + tier)}</dd></div></dl><div class="two"><a class="btn" href="${ROOT}account">${X('manage')}</a><button class="btn" type="button" data-out>${X('logout')}</button></div>`);
+  const d = dialog(`<h2>${esc(s.user.name || X('account'))}</h2><dl><div><dt>${X('a_mail')}</dt><dd>${/@users\.noreply\./.test(m) || !m ? X('none') : esc(m)}</dd></div><div><dt>${X('a_tier')}</dt><dd>${X('t' + tier)}</dd></div></dl><div class="two"><a class="btn" href="account">${X('manage')}</a><button class="btn" type="button" data-out>${X('logout')}</button></div>`);
   d.querySelector('[data-out]').onclick = async e => {
-    e.target.disabled = true;
-    try {                                                 // 예전 화면의 관심 종목도 로그인한 계정 것이라 같이 비운다
-      let c = null; try { c = JSON.parse(localStorage.getItem('hub.sync.v1'))?.code; } catch { }
-      if (c) await call('/api/account/forget-device', { code: c }).catch(() => { });
-      await call('/api/auth/sign-out', {});
-      for (const k of ['hub.auth.v1', 'hub.sync.v1', 'hub.watch.v2', 'hub.watch.v1', 'hub.watch.del', 'hub.portfolio.v1']) try { localStorage.removeItem(k); } catch { }
-    } catch { e.target.disabled = false; return; }
+    e.target.disabled = true; try { await signOut(); } catch { e.target.disabled = false; return; }
     location.href = clean();
   };
 }
+async function signOut() {                               // 예전 화면의 관심 종목도 로그인한 계정 것이라 같이 비운다
+  let c = null; try { c = JSON.parse(localStorage.getItem('hub.sync.v1'))?.code; } catch { }
+  if (c) await call('/api/account/forget-device', { code: c }).catch(() => { });
+  await call('/api/auth/sign-out', {}); forget();
+}
+const forget = () => { for (const k of ['hub.auth.v1', 'hub.sync.v1', 'hub.watch.v2', 'hub.watch.v1', 'hub.watch.del', 'hub.portfolio.v1']) try { localStorage.removeItem(k); } catch { } };
+// 예전 화면(관심 종목, 텔레그램)도 로그인 상태로 이어지게: 이 기기를 계정에 한 번 묶고 이름을 적어 둔다
+async function adopt() {
+  if (DEMO) return;
+  try {
+    if (localStorage.getItem('hub.auth.v1')) return;
+    let s = {}; try { s = JSON.parse(localStorage.getItem('hub.sync.v1')) || {}; } catch { }
+    const j = await call('/api/account/claim', { code: s.code || null }), m = await call('/api/account/me'); if (!m.user) return;
+    if (j.code) localStorage.setItem('hub.sync.v1', JSON.stringify({ ...s, code: j.code, at: 0 })); localStorage.setItem('hub.auth.v1', JSON.stringify({ name: m.user.name, image: m.user.image }));
+  } catch { }
+}
 let TIER = 0;
-const setTier = t => { TIER = t; document.body.dataset.tier = t; $('#me').textContent = X(t ? 'account' : 'login'); const j = $('#join'); if (j) j.style.display = t ? 'none' : ''; };
+const setTier = t => { TIER = t; if (t) adopt(); document.body.dataset.tier = t; $('#me').textContent = X(t ? 'account' : 'login'); const j = $('#join'); if (j) j.style.display = t ? 'none' : ''; };
 $('#me').onclick = () => TIER ? account(TIER) : login(); if ($('#join')) $('#join').onclick = () => login('join');
 addEventListener('scroll', () => $('header').classList.toggle('on', scrollY > 8), { passive: true });
+if (/[?&]login=/.test(location.search)) history.replaceState(null, '', clean());
 if (/[?&]error/.test(location.search)) { login('login', 'e_login'); history.replaceState(null, '', clean()); }
 
 // ---- 한/영. 브라우저 언어가 다르면 한 번만 권한다 (자동으로 옮기지 않음)
 {
   const a = $('a.lg'), go = () => a.href.split('?')[0] + location.search; a.addEventListener('click', () => { a.href = go(); try { localStorage.setItem('v.lang', EN ? 'ko' : 'en'); } catch { } });
   let kept = 1; try { kept = localStorage.getItem('v.lang'); } catch { }
-  if (!kept && !/terms|privacy/.test(document.documentElement.dataset.page) && EN === /^ko/i.test(navigator.language || 'ko')) {
+  if (!kept && EN === /^ko/i.test(navigator.language || 'ko')) {
     const b = document.createElement('div'); b.className = 'sug'; b.innerHTML = `<a href="${go()}" lang="${EN ? 'ko' : 'en'}">${X('sug')}</a><button type="button" aria-label="${X('closed')}">✕</button>`;
     b.onclick = e => { const on = e.target.closest('a,button'); if (!on) return; try { localStorage.setItem('v.lang', (on.nodeName === 'A') === EN ? 'ko' : 'en'); } catch { } b.remove(); }; $('header').before(b);
   }
