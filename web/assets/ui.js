@@ -55,7 +55,7 @@ const ICON = {
 // ---- 메뉴: 아래 탭(컴퓨터는 위 메뉴) 5개 → 화면 위 고정 하위 탭. 새 기능은 맞는 묶음의 subs에 한 줄 추가
 // 하위 탭 [주소, 이름, (선택) 이 화면으로 칠 조건]
 const NAV = [
-  { id: 'home', label: '홈', icon: 'home', href: 'index.html', subs: [] },
+  { id: 'home', label: '홈', icon: 'home', href: 'home.html', subs: [] },
   { id: 'map', label: '티커맵', icon: 'map', href: 'matrix.html', subs: [['matrix.html?mode=bubble', '버블', { mode: 'bubble' }], ['matrix.html?mode=heat', '히트맵', { mode: 'heat' }]] },
   { id: 'rank', label: '랭킹', icon: 'rank', href: 'ranking.html', subs: [['ranking.html', '티커랭킹'], ['earnings.html', '실적 달력'], ['investors.html', '유명 투자자']] },
   { id: 'find', label: '검색', icon: 'find', href: 'screen.html', subs: [['screen.html', '조건 검색'], ['compare.html', '비교'], ['stock.html', '전체 종목']] },
@@ -500,7 +500,7 @@ function watchSrc(btn) {
   if (btn && btn.closest && btn.closest('.sugg')) return { page: 'search', label: '검색창' };
   if (window.watchSrc) { try { const s = window.watchSrc(btn); if (s) return s; } catch (e) { } }
   const page = (location.pathname.split('/').pop() || 'index.html').replace('.html', '') || 'index';
-  const label = { index: '홈', ranking: '티커랭킹', earnings: '실적 달력', compare: '비교', screen: '검색', investors: '유명 투자자', portfolio: '포트폴리오', watch: '관심 종목' }[page] || page;
+  const label = { index: '홈', home: '홈', ranking: '티커랭킹', earnings: '실적 달력', compare: '비교', screen: '검색', investors: '유명 투자자', portfolio: '포트폴리오', watch: '관심 종목' }[page] || page;
   const h = btn.closest('.card') && btn.closest('.card').querySelector('h3');
   return { page: page === 'earnings' ? 'earnings' : page, label, part: h ? h.textContent.trim().slice(0, 30) : '' };
 }

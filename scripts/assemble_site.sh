@@ -9,6 +9,8 @@ if [ -d data/hub/site/cards ]; then cp -r data/hub/site/cards _site/cards; fi   
 # 예전 컨센서스 페이지: 허브 데이터로 만든 것을 우선 사용
 if [ -f _site/api/v1/free/consensus_page.json ]; then cp _site/api/v1/free/consensus_page.json _site/consensus_data.json; fi
 python -m hub.static_pages _site     # 검색엔진용 종목·투자자 정적 페이지, 사이트맵
+python scripts/build_screens.py _site   # 새 화면(랜딩·메인·종목) 한국어·영어
+[ "$GITHUB_REF_NAME" = main ] && rm -f _site/hub/assets/v-demo.js   # 예시 자료는 미리보기에만
 # 화면 파일이 바뀌면 브라우저가 예전 것을 쓰지 않게 주소에 버전 붙이기 (assets/ui.js → assets/ui.js?v=커밋)
 V=${GITHUB_SHA::8}
 find _site/hub -name '*.html' -print0 | xargs -0 sed -i -E "s#(assets/[A-Za-z0-9_.-]+\.(js|css))\"#\1?v=$V\"#g"

@@ -10,7 +10,7 @@ on:
     types: [completed]
   push:
     branches: [main]
-    paths: ["docs/**", "web/**", "scripts/**", "hub/static_pages.py", ".github/workflows/pages.yml"]
+    paths: ["docs/**", "web/**", "screens/**", "scripts/**", "hub/static_pages.py", ".github/workflows/pages.yml"]
   workflow_dispatch:
 
 permissions:

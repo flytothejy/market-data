@@ -6,7 +6,7 @@ name: preview
 on:
   push:
     branches-ignore: [main]
-    paths: ["web/**", "docs/**", "hub/static_pages.py", "scripts/assemble_site.sh", ".github/workflows/preview.yml"]
+    paths: ["web/**", "screens/**", "docs/**", "hub/static_pages.py", "scripts/**", ".github/workflows/preview.yml"]
   workflow_dispatch:
 
 concurrency:

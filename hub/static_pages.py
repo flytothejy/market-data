@@ -345,7 +345,7 @@ def prerender(site, U, names, f13):
         out["earnings.html"] = page_meta(f.read_text(encoding="utf-8"), title=title, desc=desc, path="hub/earnings", body=body,
                                          jsonld=ld(crumbs(("티커맵", "hub/"), ("실적 달력", "hub/earnings"))))
     # 홈
-    f = hub / "index.html"
+    f = hub / "home.html"
     if f.exists():
         big = [r for r in S if (r.get("mcap") or 0) >= 1e10 and r.get("r1d") is not None]
         up = sorted(big, key=lambda r: -r["r1d"])[:10]
@@ -359,9 +359,9 @@ def prerender(site, U, names, f13):
                 (card("이번 주 실적 발표", wk, lambda r: f" {mmdd(r['c_next'])}") if wk else "") +
                 '<div class="card"><div class="pill-row"><a class="tag" href="matrix">티커맵(어긋남 지도)</a><a class="tag" href="ranking">티커랭킹</a>'
                 '<a class="tag" href="earnings">실적 달력</a><a class="tag" href="investors">유명 투자자</a><a class="tag" href="screen">종목 검색</a></div></div>')
-        out["index.html"] = page_meta(f.read_text(encoding="utf-8"), title="티커맵 — 미국 주식 실적·컨센서스·유명 투자자를 한눈에",
+        out["home.html"] = page_meta(f.read_text(encoding="utf-8"), title="티커맵 — 미국 주식 실적·컨센서스·유명 투자자를 한눈에",
                                       desc="미국 주식 1,000여 종목의 주가·실적 발표일·애널리스트 전망·재무·내부자 거래·유명 투자자 13F를 한국어로. 주가와 신호가 어긋난 종목을 지도로 찾아요.",
-                                      path="hub/", body=body,
+                                      path="hub/home", body=body,
                                       jsonld=ld({"@context": "https://schema.org", "@type": "WebSite", "name": "티커맵", "alternateName": "TickerMap", "url": f"{SITE_URL}/hub/"}))
     # 유명 투자자 목록
     f = hub / "investors.html"
@@ -440,7 +440,7 @@ def main(site):
     for v in by_sec.values():
         v.sort(key=lambda r: -(r.get("mcap") or 0))
     sec_fpe = {k: sorted(x["c_fpe"] for x in v if (x.get("c_fpe") or 0) > 0) for k, v in by_sec.items()}
-    urls = [("hub/", "1.0"), ("hub/matrix", "0.9"), ("hub/ranking", "0.8"), ("hub/earnings", "0.8"), ("hub/investors", "0.8"), ("hub/screen", "0.6"), ("hub/compare", "0.5")]   # .html 없는 주소 (Cloudflare Pages가 이쪽으로 보냄)
+    urls = [("hub/", "1.0"), ("hub/now", "0.9"), ("hub/en/", "0.9"), ("hub/en/now", "0.8"), ("hub/home", "0.6"), ("hub/matrix", "0.9"), ("hub/ranking", "0.8"), ("hub/earnings", "0.8"), ("hub/investors", "0.8"), ("hub/screen", "0.6"), ("hub/compare", "0.5")]   # .html 없는 주소 (Cloudflare Pages가 이쪽으로 보냄)
     n, results = 0, []
     for r in rows:
         t = r["t"]
