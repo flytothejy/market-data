@@ -2,7 +2,7 @@
 // 배포 때 __V__가 커밋으로 바뀌어 새 버전이 나오면 캐시를 새로 만듦
 const V = '__V__';
 const SHELL = `shell-${V}`, DATA = 'data-v1';
-const PRE = ['./', 'offline.html', 'assets/app.css', 'assets/data.js', 'assets/ui.js', 'assets/icon.svg', 'manifest.webmanifest'];
+const PRE = ['./', 'offline.html', 'assets/icon.svg', 'manifest.webmanifest'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(SHELL).then(c => c.addAll(PRE.map(u => new Request(u, { cache: 'reload' })))).catch(() => { }));

@@ -375,6 +375,10 @@ async function webhook(req, env) {
   const user = await env.DB.prepare('SELECT * FROM users WHERE chat_id=?').bind(chat).first();
   const name = [m.from && m.from.first_name, m.from && m.from.last_name].filter(Boolean).join(' ') || (m.from && m.from.username) || '';
 
+  if (cmd !== '/삭제' && cmd !== '/delete') {
+    await say(env, chat, `티커맵 알림은 2027년 1월 6일에 종료했습니다. 저장된 관심 종목과 연결 정보는 2월 5일까지 모두 지웁니다.${user ? '\n바로 지우려면 <b>/삭제 확인</b> 을 보내 주세요.' : ''}\n\n새 티커맵: https://tickermap.kr`);
+    return new Response('ok');
+  }
   if (cmd === '/start' && arg) {
     const uid = await useToken(env, arg, 'tg');
     if (!uid) { await say(env, chat, '연결 링크가 만료됐어요 (10분). 사이트 후보함에서 <b>텔레그램 연결</b>을 다시 눌러 주세요.'); return new Response('ok'); }
@@ -424,14 +428,7 @@ async function internal(req, env, path) {
     await env.DB.prepare('DELETE FROM pf_code WHERE sent < ?').bind(Date.now() - 2 * DAY).run().catch(() => { });   // 확인 안 된 이메일은 이틀 뒤 지움
     await env.DB.prepare('DELETE FROM alert_log WHERE at < ?').bind(Date.now() - 90 * DAY).run().catch(() => { });
     await env.DB.prepare('DELETE FROM admin_audit WHERE at < ?').bind(Date.now() - 730 * DAY).run().catch(() => { });   // 보안 기록은 1년 보관 (매일 아침 알림 때 정리)                    // 알림 받을 사용자와 후보함 (필요한 필드만)
-    const rows = (await env.DB.prepare("SELECT u.uid, w.data, p.data pdata FROM users u LEFT JOIN watch w ON w.uid=u.uid LEFT JOIN portfolio p ON p.uid=u.uid WHERE u.chat_id IS NOT NULL AND u.mode<>'off'").all()).results;
-    const users = rows.map(r => {
-      let a = []; try { a = JSON.parse(r.data || '[]'); } catch (e) { }
-      const pt = r.pdata ? pfTickers(r.pdata) : {};
-      const items = live(a).map(d => ({ t: d.t, purpose: d.purpose || '', at: d.at || null, px: d.px ?? null, pf: pt[d.t] || [] }));
-      for (const t of Object.keys(pt)) if (!items.some(x => x.t === t)) items.push({ t, purpose: '', at: null, px: null, pf: pt[t] });
-      return { uid: r.uid, items };
-    }).filter(u => u.items.length);
+    const users = [];                                    // 알림 종료 (2027-01-06). 위의 기록 정리는 계속
     return json({ users });
   }
   if (path === '/internal/ops') {                       // 운영 지표 (매일 아침 운영 알림용) — 사람별이 아니라 합계만
@@ -497,12 +494,17 @@ async function setup(req, env) {
   return new Response(`웹훅: ${hook.body.ok ? '등록됨' : '실패 ' + (hook.body.description || hook.status)}\n명령어: ${cmds.body.ok ? '등록됨' : '실패'}\n봇: @${await botName(env) || '?'}\nD1: ${db}\n`, { headers: { 'content-type': 'text/plain; charset=utf-8' } });
 }
 
+// ---- 2027-01-06 종료한 예전 기능: 관심 종목·포트폴리오 동기화, 텔레그램 알림, 문장으로 찾기, 예전 화면용 집계
+// 저장된 자료는 2027-02-05까지 지운다 (방침 3조). 지우기 전까지 이용자가 직접 지우는 길(/삭제, 계정 삭제)은 열어 둔다
+const CLOSED = p => /^\/api\/(register|join|sync|me|link|mode|unlink|popular)$/.test(p) || p === '/api/account/claim' || p === '/api/account/prefs' || p === '/ai/screen';
+
 export default {
   async fetch(req, env, ctx) {
     const path = new URL(req.url).pathname.replace(/\/$/, '') || '/';
     const cred = path.startsWith('/api/auth/') || path.startsWith('/api/account/');
     if (req.method === 'OPTIONS') return new Response(null, { headers: path.startsWith('/admin/') ? adminCors(req, env) : path.startsWith('/pf/') ? { ...pfCors(req, env), 'access-control-max-age': '86400' } : path === '/ai/screen' ? { ...aiCors(req, env), 'access-control-max-age': '86400' } : cred ? { ...credCors(req, env), 'access-control-max-age': '86400' } : CORS });
     try {
+      if (CLOSED(path)) return new Response(JSON.stringify({ error: 'closed' }), { status: 410, headers: { 'content-type': 'application/json; charset=utf-8', ...(cred ? credCors(req, env) : CORS) } });
       if (path.startsWith('/api/auth/')) return withCors(await makeAuth(env).handler(req), credCors(req, env));
       if (path.startsWith('/pf/')) return await pf(req, env, path);
       if (path.startsWith('/admin/')) return await admin(req, env, path);

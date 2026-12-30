@@ -62,6 +62,9 @@ def main(site):
             s = re.sub(r"\{\{(\w+)\}\}", lambda m: v[m[1]], s)
             (out / f).write_text(s, encoding="utf-8")
     notes(site, T)
+    urls = [f"{SITE}/hub/{l}{p}" for p in ("", "now", "terms", "privacy") for l in ("", "en/")]
+    (Path(site) / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + "\n".join(f"<url><loc>{u}</loc></url>" for u in urls) + "\n</urlset>\n", encoding="utf-8")
+    (Path(site) / "robots.txt").write_text(f"User-agent: *\nAllow: /\nSitemap: {SITE}/sitemap.xml\n", encoding="utf-8")
     print("새 화면", len(PAGES), "x 2개 언어")
 
 

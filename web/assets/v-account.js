@@ -7,9 +7,7 @@ const el = $('#ac'), ua = s => { s = s || '';
 const loc = v => { const d = new Date(v), p = x => String(x).padStart(2, '0'); return { d: `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`, t: `${p(d.getHours())}:${p(d.getMinutes())}` }; }, when = v => { const x = loc(v); return `${md(x.d)} ${x.t}`; };
 const row = (a, b) => `<div><dt>${X(a)}</dt><dd>${b}</dd></div>`, line = (a, b) => `<div><span>${a}</span><span class="t">${b}</span></div>`;
 
-// 예전 화면에서 로그인하러 온 경우: 끝나면 그 화면으로 돌아간다 (login=1은 예전 화면이 관심 종목을 이어 붙이는 신호)
-const back = () => { let r = ''; try { if (document.referrer.startsWith(location.origin) && !/\/account/.test(document.referrer)) sessionStorage.setItem('hub.auth.back', document.referrer); r = sessionStorage.getItem('hub.auth.back') || ''; } catch { } if (!r.startsWith(location.origin + '/')) return null; const u = new URL(r); u.searchParams.set('login', '1'); return u.href; };
-const signin = (h, p) => { setTier(0); el.innerHTML = `<div class="in-login"><h1>${X(h)}</h1><p>${X(p)}</p>${socials()}</div>`; social(el, back(), () => signin(h, 'e_net')); };
+const signin = (h, p) => { setTier(0); el.innerHTML = `<div class="in-login"><h1>${X(h)}</h1><p>${X(p)}</p>${socials()}</div>`; social(el, null, () => signin(h, 'e_net')); };
 
 const sessions = async () => { const box = $('#dev'); try {
   const [a, c] = await Promise.all([call('/api/auth/list-sessions'), call('/api/auth/get-session')]), id = c?.session?.id; if (!Array.isArray(a)) throw 0;
@@ -27,7 +25,7 @@ const show = (me, my) => { const u = me.user;
   $('#others').onclick = async e => { e.target.disabled = true; const r = await call('/api/auth/revoke-other-sessions', {}).catch(() => null); e.target.disabled = false; if (!r?.status) return oops(); await sessions(); dialog(`<h2>${X('ac_othersd')}</h2>`); };
   $('#out').onclick = async e => { e.target.disabled = true; try { await signOut(); location.href = './'; } catch { e.target.disabled = false; oops(); } };
   $('#del').onclick = () => { const d = dialog(`<h2>${X('ac_del')}</h2><p class="no">${X('ac_del2')}</p><div class="two"><button class="btn" type="button" data-n>${X('ac_keep')}</button><button class="btn quiet" type="button" data-y>${X('ac_del')}</button></div>`); d.querySelector('[data-n]').onclick = () => d.close(); d.querySelector('[data-n]').focus();
-    d.querySelector('[data-y]').onclick = async e => { e.target.disabled = true; const r = await call('/api/account/delete', {}).catch(() => null); if (!r?.deleted) { d.close(); return oops(); } forget(); try { sessionStorage.removeItem('hub.auth.back'); } catch { } d.close(); signin('ac_gone', 'ac_login'); scrollTo(0, 0); }; };
+    d.querySelector('[data-y]').onclick = async e => { e.target.disabled = true; const r = await call('/api/account/delete', {}).catch(() => null); if (!r?.deleted) { d.close(); return oops(); } forget(); d.close(); signin('ac_gone', 'ac_login'); scrollTo(0, 0); }; };
   sessions();
   call('/api/account/log').then(j => { $('#log').innerHTML = (j.log || []).filter(x => TX['ev_' + x.ev]).slice(0, 10).map(x => `<div><span>${X('ev_' + x.ev)}<small>${esc(ua(x.ua))}</small></span><span class="t">${when(x.at)}</span></div>`).join('') || line(X('ac_nolog'), ''); }).catch(() => { $('#log').innerHTML = line(X('fail'), ''); });
 };

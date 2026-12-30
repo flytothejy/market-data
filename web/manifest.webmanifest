@@ -9,13 +9,27 @@
   "background_color": "#08090D",
   "theme_color": "#08090D",
   "icons": [
-    { "src": "assets/app/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "assets/app/icon-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "assets/app/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "assets/app/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "assets/app/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "assets/app/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ],
   "shortcuts": [
-    { "name": "이번 분기", "url": "now" },
-    { "name": "관심 종목", "url": "watch.html" },
-    { "name": "실적 달력", "url": "earnings.html" }
+    {
+      "name": "이번 분기",
+      "url": "now"
+    }
   ]
 }
