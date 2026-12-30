@@ -85,7 +85,7 @@ if (/[?&]error/.test(location.search)) { login('login', 'e_login'); history.repl
 {
   const a = $('a.lg'), go = () => a.href.split('?')[0] + location.search; a.addEventListener('click', () => { a.href = go(); try { localStorage.setItem('v.lang', EN ? 'ko' : 'en'); } catch { } });
   let kept = 1; try { kept = localStorage.getItem('v.lang'); } catch { }
-  if (!kept && EN === /^ko/i.test(navigator.language || 'ko')) {
+  if (!kept && !/terms|privacy/.test(document.documentElement.dataset.page) && EN === /^ko/i.test(navigator.language || 'ko')) {
     const b = document.createElement('div'); b.className = 'sug'; b.innerHTML = `<a href="${go()}" lang="${EN ? 'ko' : 'en'}">${X('sug')}</a><button type="button" aria-label="${X('closed')}">✕</button>`;
     b.onclick = e => { const on = e.target.closest('a,button'); if (!on) return; try { localStorage.setItem('v.lang', (on.nodeName === 'A') === EN ? 'ko' : 'en'); } catch { } b.remove(); }; $('header').before(b);
   }

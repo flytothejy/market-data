@@ -8,6 +8,30 @@ SITE = os.environ.get("SITE_URL", "https://tickermap.kr").rstrip("/")
 PAGES = {"landing": ("index.html", ""), "now": ("now.html", "now"), "pick": ("pick.html", "pick")}
 
 
+DOCS = {"terms": ("이용약관·투자 위험 고지 | 티커맵", "티커맵 이용약관과 투자 위험 고지. 정보 제공 서비스이며 투자 권유가 아닙니다."),
+        "privacy": ("개인정보처리방침 | 티커맵", "티커맵 개인정보처리방침. 무엇을 어디에 얼마나 저장하는지, 지우는 방법.")}
+
+
+def label(m):
+    """좁은 화면에서는 표를 줄마다 쌓는다: 칸마다 머리글을 붙여 둔다"""
+    h = re.findall(r"<th>(.*?)</th>", m[0], re.S)
+    def row(r):
+        i = iter(h)
+        return re.sub(r"<td>", lambda _: f'<td data-l="{next(i, "")}">', r[0])
+    return re.sub(r"<tr>.*?</tr>", row, m[0], flags=re.S)
+
+
+def docs(site, tx):
+    """약관·개인정보처리방침: 본문은 screens/docs/*.html (한국어만)"""
+    tpl = (ROOT / "screens/doc.html").read_text(encoding="utf-8")
+    js = json.dumps({k: x for k, x in tx.items() if not re.search(r"_(title|desc)$", k)}, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+    for n, (title, desc) in DOCS.items():
+        body = re.sub(r"<table>.*?</table>", label, (ROOT / f"screens/docs/{n}.html").read_text(encoding="utf-8"), flags=re.S)
+        meta = f'<meta name="description" content="{desc}">\n<link rel="canonical" href="{SITE}/hub/{n}">\n'
+        v = {**tx, "lang": "ko", "r": "", "page": n, "title": title, "meta": meta, "alt": "en/", "altlang": "en", "altname": "English", "tx": js, "doc": body}
+        (Path(site) / "hub" / f"{n}.html").write_text(re.sub(r"\{\{(\w+)\}\}", lambda m: v[m[1]], tpl), encoding="utf-8")
+
+
 def main(site):
     T = json.loads((ROOT / "screens/text.json").read_text(encoding="utf-8"))
     for i, lang in enumerate(("ko", "en")):
@@ -31,6 +55,7 @@ def main(site):
             s = (ROOT / f"screens/{name}.html").read_text(encoding="utf-8")
             s = re.sub(r"\{\{(\w+)\}\}", lambda m: v[m[1]], s)
             (out / f).write_text(s, encoding="utf-8")
+    docs(site, {k: v[0] for k, v in T.items()})
     print("새 화면", len(PAGES), "x 2개 언어")
 
 

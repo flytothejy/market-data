@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="{{lang}}" data-r="{{r}}" data-page="{{page}}">
+<head>
+<meta charset="utf-8">
+<title>{{title}}</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+{{meta}}<meta name="theme-color" content="#08090D">
+<link rel="icon" href="{{r}}./assets/icon.svg" type="image/svg+xml">
+<link rel="manifest" href="{{r}}manifest.webmanifest">
+<link rel="apple-touch-icon" href="{{r}}assets/app/apple-180.png">
+<link rel="preload" href="{{r}}assets/fonts/suit.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="{{r}}assets/v.css">
+<style>
+.lg[hreflang]{display:none}
+main{max-width:760px;margin-inline:auto;padding:44px 0 90px;font-size:16px;line-height:1.75;letter-spacing:-.01em;color:#C3C8D6;overflow-wrap:anywhere}
+main h1{margin:0;font-size:clamp(34px,4.4vw,48px);font-weight:400;line-height:1.2;letter-spacing:-.05em;color:var(--ink)}
+main .day{margin:12px 0 34px;font-size:15px;color:#9AA0B4}
+main h2{margin:46px 0 10px;font-size:22px;font-weight:500;line-height:1.4;letter-spacing:-.03em;color:var(--ink)}
+main h3{margin:26px 0 6px;font-size:17px;font-weight:500;color:var(--ink)}
+main b{font-weight:500;color:var(--ink)}main p{margin:10px 0}main ul,main ol{margin:10px 0;padding-left:20px}main li{margin:6px 0}main li::marker{color:#6F7690}
+main a{color:var(--ice);text-decoration:underline;text-underline-offset:3px}
+main .box{padding:4px 0 14px;border-block:1px solid #343846}main .box h2{margin-top:18px}
+main .small,main .mut{font-size:14px;color:#9AA0B4}
+main table{width:100%;margin:16px 0;border-collapse:collapse;font-size:15px;line-height:1.6}
+main th,main td{padding:12px 16px 12px 0;border-bottom:1px solid #2A2D39;text-align:left;vertical-align:top}main th{font-weight:500;color:#9AA0B4;white-space:nowrap;border-color:#343846}main td:first-child{color:var(--ink);min-width:118px}
+@media(max-width:700px){main{padding:26px 0 64px}main table,main tbody,main tr,main td{display:block}main tr:first-child{display:none}main tr{padding:16px 0;border-bottom:1px solid #2A2D39}main table{border-top:1px solid #343846}
+ main td{padding:3px 0;border:0}main td:first-child{font-size:17px}main td:not(:first-child)::before{content:attr(data-l);display:block;margin-top:8px;font-size:13px;color:#9AA0B4}}
+</style>
+</head>
+<body data-tier="0" data-state="load">
+<header id="top"><div class="in">
+  <a class="logo" href="./"><svg viewBox="0 0 26 26" aria-hidden="true"><circle cx="7" cy="7" r="5.5" fill="#C9DBFF"/><circle cx="19" cy="7" r="3" fill="#7C86A3"/><circle cx="7" cy="19" r="3" fill="#7C86A3"/><circle cx="19" cy="19" r="6.5" fill="#C9DBFF" opacity=".14"/><path d="M19 11.2C19.35 16.9 21.1 18.65 26.8 19C21.1 19.35 19.35 21.1 19 26.8C18.65 21.1 16.9 19.35 11.2 19C16.9 18.65 18.65 16.9 19 11.2Z" fill="#DCE8FF"/><circle cx="19" cy="19" r="2.9" fill="#fff"/></svg>{{brand}}</a>
+  <div class="act"><a class="lg" href="{{alt}}" lang="{{altlang}}" hreflang="{{altlang}}">{{altname}}</a><button class="lg" type="button" id="me">{{login}}</button><button class="btn f" type="button" id="join">{{join}}</button></div>
+</div></header>
+<div class="in"><main>
+{{doc}}</main></div>
+<footer><div class="in"><p>{{disc}}</p><nav><a href="{{r}}terms">{{terms}}</a><a href="{{r}}privacy">{{privacy}}</a></nav></div></footer>
+<script>window.TX={{tx}}</script>
+<script src="{{r}}assets/v-core.js"></script>
+<script>call('/pf/now').then(d=>setTier(d.tier||0)).catch(()=>{});document.body.dataset.state='ok'</script>
+</body>
+</html>
