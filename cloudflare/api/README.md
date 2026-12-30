@@ -35,6 +35,7 @@ schema.sql — D1 Console에 붙여넣는 테이블 정의 (Console이 주석·�
 - 등급: 0 게스트 · 1 가입 · 2 Lyra · 3 Vega (D1 `pf_member`, 줄이 없으면 1)
 - `GET /pf/now` 성과 + 이번 목록 · `/pf/past` 지난 목록 · `/pf/stock/:t` 종목 — 등급만큼만 잘라서 응답, 캐시 금지. 모르는 종목과 못 보는 종목은 같은 답
 - `POST /pf/open {why, news, mail?, lang?}` Lyra 열기 — 로그인 이메일이 있으면 바로, 없으면(카카오) 6자리 번호 발송 → `POST /pf/code {code}`
+- `GET·POST /pf/me {news}` 계정 화면: 내 등급, 새 분기 소식 켜고 끄기
 - 번호: 10분·5회, 60초 뒤 재발송, 계정·주소마다 하루 5통, 전체 하루 `MAIL_DAY`(기본 90)통
 - 바인딩 `PF`(R2 `market-hub`, `private/pf/`만 읽음) · Secret `RESEND_KEY`(없으면 이메일 확인만 꺼짐) · Variable(선택) `MAIL_FROM`
 - 시험: `node --test test/*.test.mjs` (배포 전에 자동으로 돎)

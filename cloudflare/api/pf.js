@@ -81,6 +81,17 @@ export async function pf(req, env, path) {
     return out({ tier, ...cutStock(tier > 0 ? await file(env, `stock/${t}.json`) : null, tier) });
   }
 
+  if (path === '/pf/me') {                              // 계정 화면: 내 등급과 소식 받기 (받을 주소가 있을 때만 켤 수 있음)
+    if (!id) return out({ tier: 0 });
+    const m = await env.DB.prepare('SELECT mail, news_at FROM pf_member WHERE auth_id=?').bind(id).first(), mail = isNoEmail(s.user.email) ? (m && m.mail) || null : s.user.email;
+    if (post) {
+      const b = await req.json().catch(() => ({})) || {}; if (!mail || typeof b.news !== 'boolean') return out({ error: 'bad' }, 400);
+      const t = Date.now(); await env.DB.prepare('INSERT INTO pf_member (auth_id, tier, news_at, u) VALUES (?1,1,?2,?3) ON CONFLICT(auth_id) DO UPDATE SET news_at=excluded.news_at, u=excluded.u').bind(id, b.news ? t : null, t).run();
+      return out({ tier, news: b.news, mail });
+    }
+    return out({ tier, news: !!(m && m.news_at), mail });
+  }
+
   if (path === '/pf/open' && post) {
     if (!id) return out({ error: 'login' }, 401);
     if (tier > 1) return out({ tier });
