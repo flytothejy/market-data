@@ -1,4 +1,7 @@
-"""종목 목록: 러셀1000(IWB) + S&P500(IVV) + 나스닥100 + 다우30 + ETF 목록, SEC CIK 매핑, 편입 목록 일별 기록
+"""종목 목록: 러셀1000(IWB) + S&P500(IVV) + 나스닥100 + 다우30 + 지수 밖 대형주 + ETF 목록, SEC CIK 매핑, 편입 목록 일별 기록
+
+지수 밖 대형주(big): 시가총액 80억 달러 이상 미국 상장사 중 분기보고서(10-Q)를 내는 회사 — 본사가 해외라 러셀1000에 없는 곳 등
+지수에서 빠진 종목도 거래가 이어지면 KEEP_DAYS 동안 계속 수집 (빠진 다음 날부터 가격이 끊기지 않게)
 
 저장
   data/hub/universe/universe.parquet        현재 대상 (ticker, kind, name, cik, 지수 편입 여부 …)
@@ -122,6 +125,77 @@ def last_members(idx, min_n, folder=None):
     return None, None
 
 
+BIG_MIN = 8e9            # 새로 넣는 기준
+KEEP_DAYS = 130          # 목록에서 빠진 뒤에도 계속 수집하는 기간 (한 분기 + 여유)
+
+
+def files_10q(http, cik, days=200):
+    """최근 days일 안에 10-Q나 10-K를 냈고, 분기보고서를 내는 회사인지"""
+    r = http.get(f"https://data.sec.gov/submissions/CIK{int(cik):010d}.json").json()["filings"]["recent"]
+    f = pd.DataFrame({"form": r["form"], "d": pd.to_datetime(r["filingDate"])})
+    now = pd.Timestamp.now()
+    return bool((f.form.eq("10-Q") & (f.d > now - pd.Timedelta(days=400))).any()
+                and (f.form.isin(["10-Q", "10-K"]) & (f.d > now - pd.Timedelta(days=days))).any())
+
+
+def screen_us(min_cap=BIG_MIN):
+    """야후 화면검색: 미국 거래소 상장 주식 중 시가총액 min_cap 이상 (ticker, name, mcap)"""
+    import yfinance as yf
+    from yfinance import EquityQuery as Q
+    q = Q("and", [Q("eq", ["region", "us"]), Q("gt", ["intradaymarketcap", min_cap]),
+                  Q("is-in", ["exchange", "NMS", "NYQ", "ASE", "NGM", "NCM"])])
+    rows, off, total = [], 0, 1
+    while off < total and off < 3000:
+        r = yf.screen(q, offset=off, size=250, sortField="intradaymarketcap", sortAsc=False)
+        rows += r["quotes"]
+        total, off = r["total"], off + 250
+    d = pd.DataFrame(rows)
+    d = d[d.marketCap.notna() & d.quoteType.eq("EQUITY")]
+    if len(d) < 600:
+        raise RuntimeError(f"대형주 검색 결과 이상: {len(d)}")
+    return pd.DataFrame({"ticker": d.symbol.str.upper(), "name": d.get("longName", d.shortName).fillna(d.shortName), "mcap": d.marketCap}).drop_duplicates("ticker")
+
+
+def big_outside(sec, st, rows, screen=screen_us):
+    """지수 밖 대형주: 이미 있는 회사의 다른 종류 주식·우선주는 빼고, 분기보고서를 내는 회사만"""
+    cik = st.set_index("ticker").cik
+    have = {cik[t] for t in rows if t in cik.index}
+    d = screen()
+    d = d[d.ticker.isin(cik.index) & ~d.ticker.isin(list(rows))].copy()
+    d["cik"] = d.ticker.map(cik)
+    d = d[~d.cik.isin(have) & ~d.ticker.str.contains(r"-P[A-Z]?$")].sort_values("mcap", ascending=False).drop_duplicates("cik")
+    ok, fail = [], 0
+    for r in d.itertuples():
+        try:
+            ok.append(files_10q(sec, r.cik))
+        except Exception:
+            ok.append(False)
+            fail += 1
+    if fail > 0.2 * max(1, len(d)):
+        raise RuntimeError(f"SEC 제출 기록 확인 실패 {fail}/{len(d)}")
+    return d[ok]
+
+
+def still_trading(tickers):
+    """우리 가격 자료에서 최근 7일 안에 거래가 있는 종목만 (자료가 없으면 빈 집합)"""
+    fs = sorted((DATA / "prices" / "daily").glob("*.parquet"))[-2:]
+    if not fs:
+        return set()
+    p = pd.concat([pd.read_parquet(f, columns=["date", "ticker"]) for f in fs])
+    last = p[p.ticker.isin(list(tickers))].groupby("ticker").date.max()
+    return set(last[last >= p.date.max() - pd.Timedelta(days=7)].index)
+
+
+def recent_members(days=KEEP_DAYS, folder=None, today=None):
+    """최근 days일 안에 한 번이라도 목록(지수·지수 밖 대형주)에 있던 종목"""
+    lo = (today or dt.date.today()) - dt.timedelta(days=days)
+    out = set()
+    for p in (folder or U_DIR / "members").glob("*.parquet"):
+        if p.stem >= f"{lo:%Y-%m-%d}":
+            out |= set(read(p).ticker)
+    return out
+
+
 # r1000은 넣지 않음: 실패하면 아래 "종목 수 비정상 → 이전 목록 유지"가 이름·업종까지 지켜 줌
 MIN_N = {"sp500": 480, "ndx": 90, "dji": 28}
 
@@ -183,6 +257,26 @@ def run(limit=0, **_):
             rows.setdefault(t, {"ticker": t, "kind": "stock", "name": None, "gics_sector": None})
         R.warning(f"{idx} 목록 {n}개로 비정상 → {day} 기록을 이어 씀 ({len(m)}개)")
 
+    # 지수 밖 대형주 + 최근 목록에서 빠졌지만 아직 거래되는 종목
+    n_index = len(rows)
+    old = read(U_DIR / "universe.parquet")
+    names = {} if old.empty else dict(zip(old.ticker, old.name))
+    if not limit:
+        try:
+            big = big_outside(sec, st, rows)
+            for r in big.itertuples():
+                rows[r.ticker] = {"ticker": r.ticker, "kind": "stock", "name": r.name, "gics_sector": None}
+                members.append({"index": "big", "ticker": r.ticker, "weight": None, "asof": dt.date.today().isoformat()})
+            R.set(big_n=len(big))
+        except Exception as e:
+            R.warning(f"지수 밖 대형주 목록 실패 (최근 목록으로 이어 감) — {str(e)[:120]}")
+        etfs = set(pd.read_csv(ETF_LIST).ticker)
+        gone = {t for t in recent_members() if t not in rows and t in known and t not in etfs}
+        kept = sorted(still_trading(gone))
+        for t in kept:
+            rows[t] = {"ticker": t, "kind": "stock", "name": names.get(t), "gics_sector": None}
+        R.set(kept_n=len(kept), kept=", ".join(kept[:20]) or "-")
+
     M, dup = merge_dups(pd.DataFrame(members))
     if dup:
         R.set(dup_merged=", ".join(dup[:10]))
@@ -201,10 +295,9 @@ def run(limit=0, **_):
     U["name"] = U["name"].fillna(U["sec_name"])
     U["yf"] = U["ticker"]
 
-    old = read(U_DIR / "universe.parquet")
-    if U[U.kind == "stock"].shape[0] < 900:
+    if n_index < 900:
         if not old.empty:
-            R.warning(f"치명: 종목 수 {U[U.kind=='stock'].shape[0]}개로 비정상 — 이전 목록 유지")
+            R.warning(f"치명: 지수 종목 수 {n_index}개로 비정상 — 이전 목록 유지")
             return R.done(ok=False)
     if limit:
         keep = list(U[U.kind == "stock"].sort_values("r1000_weight", ascending=False).ticker[:limit]) + list(U[U.kind == "etf"].ticker[: max(3, limit // 4)])
