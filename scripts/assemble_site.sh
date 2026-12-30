@@ -24,11 +24,14 @@ done
 [ "$(ls _site/api/v1/free/stock 2>/dev/null | wc -l)" -gt 800 ] || { echo "::error::종목 자료가 너무 적음"; exit 1; }
 [ -s _site/404.html ] && [ -s _site/sitemap.xml ] || { echo "::error::404.html 또는 sitemap.xml이 없음"; exit 1; }
 touch _site/.nojekyll
+# 예전 종목 주소 /hub/s/티커/ → 새 종목 화면 (Cloudflare 주소 연결은 물음표 뒤에 값을 넣지 못해 작은 페이지로 넘긴다)
+cat > _site/hub/moved.html <<'R'
+<!DOCTYPE html><html lang="ko"><meta charset="utf-8"><meta name="robots" content="noindex"><title>티커맵</title><style>body{background:#08090D}</style><script>var m=location.pathname.match(/\/s\/([A-Za-z0-9.\-]{1,12})/);location.replace(m?'/hub/pick?t='+encodeURIComponent(m[1].toUpperCase()):'/hub/')</script></html>
+R
 # 주소 연결 (Cloudflare Pages 전용). 예전 화면은 되돌릴 수 있게 302(임시)로 보낸다
 cat > _site/_redirects <<'R'
 /  /hub/  301
-/hub/s/:t  /hub/pick?t=:t  302
-/hub/s/:t/  /hub/pick?t=:t  302
+/hub/s/*  /hub/moved  200
 /hub/stock  /hub/pick  302
 /hub/stock.html  /hub/pick  302
 R
