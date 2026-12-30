@@ -15,6 +15,11 @@ find _site/hub -name '*.html' -print0 | xargs -0 sed -i -E "s#(assets/[A-Za-z0-9
 # 앱처럼 설치(PWA): 모든 화면에 manifest·테마 색·아이콘, 서비스 워커 버전
 find _site/hub -name '*.html' -print0 | xargs -0 sed -i 's#<link rel="icon" href="assets/icon.svg" type="image/svg+xml">#&\n<link rel="manifest" href="manifest.webmanifest">\n<meta name="theme-color" content="\#fafaf8">\n<link rel="apple-touch-icon" href="assets/app/apple-180.png">\n<meta name="apple-mobile-web-app-title" content="티커맵">#'
 sed -i "s/__V__/$V/" _site/hub/sw.js
+# 꼭 있어야 할 화면이 빠지면 올리지 않고 멈춤 (실제 사이트에는 이전 버전이 그대로 남는다)
+for p in index account offline privacy terms stock matrix ranking screen compare watch portfolio earnings investors settings report; do
+  [ -s "_site/hub/$p.html" ] || { echo "::error::화면이 빠졌음: hub/$p.html"; exit 1; }
+done
+[ -s _site/404.html ] && [ -s _site/sitemap.xml ] || { echo "::error::404.html 또는 sitemap.xml이 없음"; exit 1; }
 touch _site/.nojekyll
 printf '/  /hub/  301\n' > _site/_redirects            # Cloudflare Pages 전용 (GitHub Pages는 무시)
 # 네이버 소유 확인 파일: Cloudflare가 .html 주소를 .html 없는 주소로 308 보내서 확인이 실패하지 않게, 같은 주소로 그대로 내용 응답
