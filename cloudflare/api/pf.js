@@ -28,7 +28,7 @@ export const cutPast = (p, v, tier) => tier < 1 || !p ? undefined : { ...pick(p,
 export function cutStock(s, tier) {
   if (tier < 1 || !s) return { past: [] };
   const seen = tier > 1 && s.now, o = { past: s.past || [] };
-  if (o.past.length || seen) Object.assign(o, pick(s, ['name', 'end']));
+  if (o.past.length || seen) Object.assign(o, pick(s, ['name', 'end', 'hist']));
   if (seen) o.now = s.now;
   if (tier > 2) Object.assign(o, pick(s, ['vega', 'why']));
   return o;
@@ -68,7 +68,7 @@ export async function pf(req, env, path) {
   if (path === '/pf/now') {
     const [p, l, v] = await Promise.all([file(env, 'public.json'), tier > 1 ? file(env, 'lyra.json') : null, tier > 2 ? file(env, 'vega.json') : null]);
     if (!p) return out({ tier, ready: false });
-    return out({ tier, ready: true, askMail: id && tier === 1 ? isNoEmail(s.user.email) : undefined, pub: cutPublic(p), lyra: cutLyra(l, v, tier) });
+    return out({ tier, ready: true, askMail: id ? isNoEmail(s.user.email) : undefined, pub: cutPublic(p), lyra: cutLyra(l, v, tier) });
   }
   if (path === '/pf/past') {
     if (tier < 1) return out({ tier });
