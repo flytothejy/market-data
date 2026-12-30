@@ -1,8 +1,8 @@
 name: pages
 
 # 사이트 배포 — 기존 대시보드(docs/) + 허브 화면(web/ → /hub/) + 화면용 데이터(R2 site/api → /api/)
-# 1) GitHub Pages (flytothejy.github.io/market-data) — 예비로 유지
-# 2) Cloudflare Pages (tickermap.kr) — Secrets에 CLOUDFLARE_API_TOKEN이 있으면 같은 결과물을 함께 올림 (프로젝트 tickermap)
+# 1) deploy: Cloudflare Pages (tickermap.kr) 본 배포. 실패하면 세 번까지 다시 시도하고, 올라간 버전이 실제로 열리는지 확인
+# 2) spare: GitHub Pages (flytothejy.github.io/market-data) 예비. 따로 돌고, 실패해도 본 배포 결과에 영향 없음
 #    도메인 루트(/)는 /hub/로 보냄 (_redirects)
 on:
   workflow_run:
@@ -20,14 +20,12 @@ permissions:
 
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false      # 올리는 도중에 끊지 않음 (다음 것은 기다렸다가 돎)
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.d.outputs.page_url }}
+    timeout-minutes: 25
     env:
       SITE_URL: ${{ vars.SITE_URL || 'https://flytothejy.github.io/market-data' }}   # 도메인을 붙이면 저장소 Variables에 SITE_URL 추가
       R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
@@ -52,9 +50,41 @@ jobs:
         run: |
           export CLOUDFLARE_ACCOUNT_ID=$(echo "$R2_ACCOUNT_ID" | grep -oE '[0-9a-f]{32}' | head -1)
           npx -y wrangler@3 pages project create tickermap --production-branch main 2>/dev/null || true
-          npx -y wrangler@3 pages deploy _site --project-name tickermap --branch main --commit-dirty=true
+          for i in 1 2 3; do
+            npx -y wrangler@3 pages deploy _site --project-name tickermap --branch main --commit-dirty=true && ok=1 && break
+            echo "::warning::배포 $i번째 실패"; sleep $((i * 20))
+          done
+          [ -n "$ok" ] || { echo "::error::tickermap.kr 배포를 세 번 모두 실패"; exit 1; }
+      - name: check tickermap.kr
+        if: env.CF_TOKEN != ''
+        run: |      # 방금 올린 버전이 실제 주소에서 열리는지 (못 열면 실패로 알림)
+          for i in $(seq 1 12); do
+            bad=""
+            for p in "" now account privacy en/now home; do curl -sL -m 20 "https://tickermap.kr/hub/$p?v=$GITHUB_RUN_ID$i" | grep -q "?v=${GITHUB_SHA::8}" || bad="$bad hub/$p"; done
+            [ -z "$bad" ] && echo "확인됨" && exit 0; echo "아직:$bad"; sleep 10
+          done
+          echo "::error::tickermap.kr에 새 버전이 보이지 않음"; exit 1
       - uses: actions/upload-pages-artifact@v4
+        continue-on-error: true
         with:
           path: _site
-      - id: d
+
+  spare:
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    continue-on-error: true
+    permissions: { pages: write, id-token: write }
+    environment:
+      name: github-pages
+      url: ${{ steps.b.outputs.page_url || steps.a.outputs.page_url }}
+    steps:
+      - id: a
         uses: actions/deploy-pages@v4
+        continue-on-error: true
+      - if: steps.a.outcome == 'failure'
+        run: sleep 60
+      - id: b
+        if: steps.a.outcome == 'failure'
+        uses: actions/deploy-pages@v4
+        continue-on-error: true

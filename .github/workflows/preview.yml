@@ -34,5 +34,5 @@ jobs:
       - name: deploy preview
         run: |
           export CLOUDFLARE_ACCOUNT_ID=$(echo "$R2_ACCOUNT_ID" | grep -oE '[0-9a-f]{32}' | head -1)
-          npx -y wrangler@3 pages deploy _site --project-name tickermap --branch "${GITHUB_REF_NAME}" --commit-dirty=true
+          for i in 1 2 3; do npx -y wrangler@3 pages deploy _site --project-name tickermap --branch "${GITHUB_REF_NAME}" --commit-dirty=true && ok=1 && break; sleep $((i * 20)); done; [ -n "$ok" ]
           echo "### 미리보기: https://${GITHUB_REF_NAME}.tickermap.pages.dev/hub/" >> $GITHUB_STEP_SUMMARY
