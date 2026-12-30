@@ -185,6 +185,16 @@ function header(active) {
   <div class="search"><input type="search" placeholder="티커·회사명 (한글 가능)" aria-label="종목 검색" autocomplete="off"><div class="sugg"></div></div>${acctBtn()}</div>`;
   document.body.prepend(el);
   const sn = subnav(where); if (sn) el.after(sn);
+  // 1월 6일 개편·종료 안내 (닫으면 이 브라우저에서 다시 안 보임)
+  try {
+    if (Date.now() < Date.parse('2027-01-08T00:00:00+09:00') && !localStorage.getItem('hub.closing.v1')) {
+      const n = document.createElement('div');
+      n.style.cssText = 'display:flex;justify-content:center;align-items:center;gap:6px 12px;flex-wrap:wrap;background:var(--soft);border-bottom:1px solid var(--line);font-size:13.5px;line-height:1.5;padding:8px 14px;text-align:center';
+      n.innerHTML = '<span>1월 6일에 티커맵이 새로 바뀝니다. 관심 종목·포트폴리오·텔레그램 알림은 그날 종료합니다.</span><a href="privacy.html#notice" style="font-weight:600">자세히 보기</a><button type="button" aria-label="안내 닫기" style="font:inherit;border:0;background:none;color:var(--muted);cursor:pointer;min-width:32px;min-height:32px">✕</button>';
+      n.querySelector('button').onclick = () => { try { localStorage.setItem('hub.closing.v1', '1'); } catch (e) { } n.remove(); };
+      el.after(n);
+    }
+  } catch (e) { }
   bottomNav(where);
   // 방문 집계(기기·하루 한 번, 개인 식별 없음): 사이트 전체 + 화면별
   try { Stat.hit('u', 'SITE'); Stat.hit('p', (((location.pathname.split('/').pop() || 'index').replace(/\.html$/, '')) || 'index').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12) || 'INDEX'); } catch (e) { }
