@@ -75,9 +75,9 @@ const shape=(d,s,b)=>{const ly=d.lyra,n=s.now,m=b?.m||{},H=s.hist||(b?.px?{d:b.p
  S={n:pick(nx)||(EN?short(m.n||t):m.ko||short(m.n||t)),ds:nx.ds?.[EN?1:0]||'',ind:nx.ind?.[EN?1:0]||(EN?m.ind||m.sec:SEC.get(m.sec)||m.sec)||'–',vg:!!n&&V.has(n.y+'Q'+n.q),rk:s.why?.rank,now:n,on:!!n&&n.r!=null&&n.path?.length>0,r:pct(n?.r),o:n?.open,px:n?.px??H.c.at(-1),mc:m.mcap,end:s.end,c:H.c,at:new Map(H.d.map((x,i)=>[x,H.c[i]])),q:(n?.path||[]).map(pct),sig:s.why?reasons(s.why):null,
   f:Q.length?{u:b.fin.cur||'USD',e:Q.map(x=>x.end.slice(0,7)),rev:Q.map(x=>mm(x.rev)),opi:Q.map(x=>mm(x.opi)),fcf:Q.map(x=>x.cfo!=null&&x.capex!=null?mm(x.cfo-Math.abs(x.capex)):null)}:null,h:[...(n?.r!=null?[k(n)]:[]),...[...s.past].reverse().map(k)]}};
 const show=()=>{const g=S.on,B=document.body;document.title=S.n+' | '+TX.brand;B.classList.toggle('in-now',g);B.classList.toggle('has-why',!!S.sig);hot=-1;hv.fill(0);
- $('#nm').textContent=S.n;$('#id').innerHTML=`<b>${esc(t)}</b>${esc(S.ds)}${S.end?`<br>${X('endnote',ymd(S.end))}`:''}`;
+ $('#nm').textContent=S.n;$('#id').innerHTML=`<b>${esc(t)}</b>${esc(S.ds)}${S.end?`<br>${endTag(S.end,1)}`:''}`;
  const c=S.c,yr=c.length>1?c.at(-1)/c.at(-2)*100-100:null,row=(a,b,v='')=>`<div><dt>${X(a)}</dt><dd class="${v}">${b}</dd></div>`;
- $('#big').className='big'+((g?S.r:yr)<0?' m':'');$('#big').innerHTML=g?sg(S.r):usd(S.px);
+ $('#big').className='big'+((g?S.r:yr)<0?' m':'');$('#big').innerHTML=g?sg(S.r):S.px==null?'':usd(S.px);
  $('#deck').innerHTML=(g?row('price',`${usd(S.o)} → ${usd(S.px)}`)+`<div><dt>S&amp;P 500</dt><dd>${sg(D.sr)}</dd></div>`:(S.end?'':row('d1',sg(yr)))+(S.mc?row('mcap',S.mc>=1e12?'$'+(S.mc/1e12).toFixed(2)+'T':'$'+(S.mc/1e9).toFixed(1)+'B'):'')+row('ind',esc(S.ind)))+(S.now?row('held',S.vg?'Portfolio Vega':'Portfolio Lyra',S.vg?'v':''):'')+(S.rk?row('srank',X('rankof',S.rk,D.n)):'');
  $('#star').innerHTML=S.sig?D.sig.slice(0,6).map(n=>`<span class="tip">${n}</span>`).join(''):`<div class="gate">${!tier()?GATE.login('g_pick'):tier()===1?GATE.open('l_pick'):!S.now?GATE.plain('notnow'):GATE.vega('v_why')}</div>`;
  if(S.sig){const I=[0,1,2,3,4,5].sort((a,b)=>S.sig[b][0]-S.sig[a][0]),J=[6,7,...innerWidth<861?I:I.flatMap((_,i)=>i%2?I[3+(i>>1)]:I[i>>1])];

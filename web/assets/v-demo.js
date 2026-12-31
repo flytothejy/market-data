@@ -4,6 +4,7 @@ const PFDEMO = (() => {
   const q = new URLSearchParams(location.search), KEY = 'v.demo', tier = +(q.get('tier') ?? sessionStorage.getItem(KEY) ?? 3), ready = q.get('state') !== 'prep', before = q.get('state') === 'before'; sessionStorage.setItem(KEY, tier);
   const A = '가람 나루 다온 라온 마루 바름 새롬 아라 자람 초롱 하늘 한빛 고은 노을 두루 미리 보람 소담 여울 온새 은결 이든 지음 찬솔 해든 도담 리원 모아 버들 산들 슬기 시원 예솔 우람 윤슬'.split(' '), B = [['반도체', 'Semiconductors', '예시로 지어낸 반도체 회사', 'An invented chip company'], ['소프트웨어', 'Software', '예시로 지어낸 소프트웨어 회사', 'An invented software company'], ['바이오 신약', 'Biotech', '예시로 지어낸 신약 회사', 'An invented drug maker'], ['물류', 'Logistics', '예시로 지어낸 물류 회사', 'An invented logistics company']];
   const N = {}, all = A.map((k, i) => { const t = 'EX' + String(i + 1).padStart(2, '0'), b = B[i % 4]; N[t] = { ko: '예시 ' + k, en: 'Example ' + (i + 1), ind: [b[0], b[1]], ds: [b[2], b[3]] }; return t; });
+  const END = { EX03: ['2025-08-14', 'm', '예시 하늘', 'Example 11'], EX07: ['2026-05-20', 'd'] };
   const days = (a, b) => { const o = []; for (let d = Date.parse(a); d <= Date.parse(b); d += 864e5) { const w = new Date(d).getUTCDay(); if (w && w < 6) o.push(new Date(d).toISOString().slice(0, 10)); } return o; };
   const ends = ['03-31', '06-30', '09-30', '12-31'], st = ['01-02', '04-01', '07-01', '10-01'], now = new Date(), Y = now.getUTCFullYear(), K = Math.floor(now.getUTCMonth() / 3), pr = {}, D = days('2024-01-02', new Date(now - 864e5).toISOString().slice(0, 10));
   const series = (n, dr, vo) => { let v = 0; return Array.from({ length: n }, () => v += dr + (rnd() - .5) * vo); }, sp = a => { const v = [0, ...a.map(x => +(x * 100).toFixed(1))]; return Array.from({ length: Math.min(20, v.length) }, (_, i, z) => v[Math.round(i / (Math.min(20, v.length) - 1 || 1) * (v.length - 1))]); };
@@ -25,10 +26,10 @@ const PFDEMO = (() => {
   return async (path, body) => {
     const T = tier;
     if (path === '/pf/now') return wait(!ready ? { tier: T, ready } : { tier: T, ready, askMail: true, pub, lyra: T < 2 ? undefined : { ...pub.cur, L: desc(C.L.map(t => on ? [...row(C, t), pr[t][C.i0], pr[t].at(-1), cap(t), null] : [t, null, null, null, pr[t].at(-1), cap(t), null])), spy: on ? spath(C) : [], dates: C.T, names: N, vega: T > 2 ? C.V : undefined, scored: 180 } });
-    if (path === '/pf/past') return wait({ tier: T, quarters: P.map(z => ({ y: z.y, q: z.q, L: desc(z.L.map(t => row(z, t))) })), names: N, vega: T > 2 ? Object.fromEntries(P.map(z => [id(z), z.V])) : undefined });
+    if (path === '/pf/past') return wait({ tier: T, quarters: P.map(z => ({ y: z.y, q: z.q, L: desc(z.L.map(t => [...row(z, t), END[t]])) })), names: N, vega: T > 2 ? Object.fromEntries(P.map(z => [id(z), z.V])) : undefined });
     if (path.startsWith('/pf/stock/')) {
       const t = path.slice(10), k = T > 1 && C.L.includes(t), past = T ? P.filter(z => z.L.includes(t)).map(z => ({ y: z.y, q: z.q, r: row(z, t)[1], s: r6(z.s), sp: row(z, t)[2] })) : [], o = { tier: T, past };
-      if (past.length || k) { o.name = N[t]; o.hist = { d: D, c: pr[t] }; }
+      if (past.length || k) { o.name = N[t]; o.end = END[t]; o.hist = { d: D, c: pr[t] }; }
       if (k) o.now = on ? { y: C.y, q: C.q, r: row(C, t)[1], s: r6(C.s), sp: row(C, t)[2], open: pr[t][C.i0], px: pr[t].at(-1), path: pr[t].slice(C.i0).map(x => r6(x / pr[t][C.i0] - 1)) } : { y: C.y, q: C.q, r: null, s: null, open: null, px: pr[t].at(-1), path: [] };
       if (T > 2) { o.vega = Q.filter(z => z.V.includes(t)).map(id); if (k) o.why = W; } return wait(o);
     }

@@ -10,6 +10,9 @@ const usd = v => v == null ? '–' : '$' + v.toLocaleString('en-US', { minimumFr
 const MON = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
 const md = d => EN ? `${MON[+d.slice(5, 7) - 1]} ${+d.slice(8, 10)}` : `${+d.slice(5, 7)}월 ${+d.slice(8, 10)}일`;
 const ymd = d => EN ? `${md(d)}, ${d.slice(0, 4)}` : `${d.slice(0, 4)}년 ${md(d)}`;
+// 거래가 끝난 종목: [날짜, m 인수합병 / d 상장폐지 / 없음, 인수한 회사 한글, 영어]. 목록에는 연·월만, 종목 화면에는 날짜까지
+const ym = d => EN ? `${MON[+d.slice(5, 7) - 1]} ${d.slice(0, 4)}` : `${d.slice(0, 4)}년 ${+d.slice(5, 7)}월`;
+const endTag = (e, full) => { const [d, k, ko, en] = [].concat(e); return X((full ? { m: 'note_m', d: 'note_d' } : { m: 'end_m', d: 'end_d' })[k] || (full ? 'endnote' : 'ended'), full ? ymd(d) : ym(d), esc(EN ? en : ko)); };
 const qn = (y, q) => EN ? `Q${q} ${y}` : `${y}년 ${q}분기`;
 const pick = o => o ? (EN ? o.en : o.ko) || o.en || o.ko : '';
 const pct = v => v == null ? null : v * 100;

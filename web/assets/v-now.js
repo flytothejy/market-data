@@ -6,10 +6,10 @@ let D,A,R,cTab='l',pTab='l',cN=0,pN=0,mode='q',sel=-1;const tier=()=>TIER;
 const shape=(d,p)=>{const P=d.pub,C=P.cur,on=C.started,Q=P.quarters.map(q=>({y:q.y,q:q.q,v:pct(q.v),l:pct(q.l),s:pct(q.s),L:[]})),V=new Set(d.lyra?.vega||[]);
  const cur=on?Q.pop():{y:C.y,q:C.q,v:null,l:null,s:null,L:[]};cur.on=on;cur.start=C.start;
  if(d.lyra)cur.L=d.lyra.L.map(([t,r,sp,o,px,mc,end])=>[t,nm(d.lyra.names,t),(mc||1e9)/1e9*(o&&px?1+(r||0):1),o,px,pct(r),V.has(t)?1:0,sp,end]);
- for(const q of Q){const z=p?.quarters?.find(z=>z.y===q.y&&z.q===q.q),W=new Set(p?.vega?.[q.y+'Q'+q.q]||[]);if(z)q.L=z.L.map(([t,r,sp])=>[t,nm(p.names,t),pct(r),W.has(t)?1:0,sp])}
+ for(const q of Q){const z=p?.quarters?.find(z=>z.y===q.y&&z.q===q.q),W=new Set(p?.vega?.[q.y+'Q'+q.q]||[]);if(z)q.L=z.L.map(([t,r,sp,end])=>[t,nm(p.names,t),pct(r),W.has(t)?1:0,sp,end])}
  return{last:P.last,cur,past:Q}};
 const sum=(q,d)=>`<div><span>S&amp;P 500</span><b>${sg(q.s,d)}</b></div><div><span><i>Portfolio </i>Lyra</span><b>${sg(q.l,d)}</b></div><div class="v"><span><i>Portfolio </i>Vega</span><b>${sg(q.v,d)}</b></div>`;
-const row=(t,n,r,v,px,d,a,end,px0)=>`<a href="${url(t)}"><span class="n">${v?'<span class="star" title="Vega"></span>':''}${esc(n)}<small>${esc(t)}${end?`<i>${X('ended',md(end))}</i>`:''}</small></span><span class="px">${px||''}</span>${spark(a,r)}<span class="rt${r<0?' m':''}">${r==null&&px0?usd(px0):sg(r,d)}</span></a>`;
+const row=(t,n,r,v,px,d,a,end,px0)=>`<a href="${url(t)}"><span class="n">${v?'<span class="star" title="Vega"></span>':''}${esc(n)}<small>${esc(t)}${end?`<i>${endTag(end)}</i>`:''}</small></span><span class="px">${px||''}</span>${spark(a,r)}<span class="rt${r<0?' m':''}">${r==null&&px0?usd(px0):sg(r,d)}</span></a>`;
 const tabs=(k,on,nv,nl,note)=>`<div class="tabs" role="group" aria-label="${X('tabs')}"><button type="button" data-${k}="v" aria-pressed="${on==='v'}">Vega<small>${nv}</small></button><button type="button" data-${k}="l" aria-pressed="${on==='l'}">Lyra<small>${nl}</small></button><span>${note}</span></div>`;
 
 // 처음에는 위쪽 일부만 보이고 끝이 흐려진다. 더보기를 누를 때마다 이어진다.
@@ -22,7 +22,7 @@ const cur=()=>{const L=D.cur.L,on=cTab;$('#sum').innerHTML=D.cur.on?sum(D.cur,2)
  $('#cur').innerHTML=tabs('c',on,10,L.length||30,X('close',md(D.last)))+(on==='v'&&tier()<3?lock(vg()):list(on==='v'?L.filter(x=>x[6]):L,on==='v'?10:cN||step(),'c',x=>row(x[0],x[1],x[5],tier()>2&&on==='l'&&x[6],x[3]?'<s>'+usd(x[3])+'</s>'+usd(x[4]):'',2,x[7],x[8],x[4])))};
 
 const past=()=>{if(!D.past.length){$('#past').hidden=!D.cur.on;$('#pd').innerHTML='';return}const q=D.past.at(sel),on=pTab;
- $('#pd').innerHTML=`<div class="one"><h3>${qn(q.y,q.q)}</h3><div class="sum">${sum(q,1)}</div></div>`+tabs('p',on,10,q.L.length||30,'')+(!tier()?lock(GATE.login('g_past')):on==='v'&&tier()<3?lock(vg()):list(on==='v'?q.L.filter(x=>x[3]):q.L,on==='v'?10:pN||step(),'p',x=>row(x[0],x[1],x[2],tier()>2&&on==='l'&&x[3],'',1,x[4])));
+ $('#pd').innerHTML=`<div class="one"><h3>${qn(q.y,q.q)}</h3><div class="sum">${sum(q,1)}</div></div>`+tabs('p',on,10,q.L.length||30,'')+(!tier()?lock(GATE.login('g_past')):on==='v'&&tier()<3?lock(vg()):list(on==='v'?q.L.filter(x=>x[3]):q.L,on==='v'?10:pN||step(),'p',x=>row(x[0],x[1],x[2],tier()>2&&on==='l'&&x[3],'',1,x[4],x[5])));
  $$('.q[data-q]').forEach((b,i)=>b.setAttribute('aria-pressed',i===D.past.length+sel))};
 
 // 막대: 자리만 만들고 place()가 분기·누적에 맞춰 높이를 옮긴다. Baseline은 분기에서 짧은 선, 누적에서 이어진 선이다.
